@@ -17,8 +17,10 @@ public sealed class LocalStatuslinePipe : IDisposable
     private const uint PipeRejectRemoteClients = 0x00000008;
     private const uint SecurityDescriptorRevision = 1;
     private const uint PipeInputBufferBytes = 8192;
+    private const int ClientClosedBeforeConnectHResult = unchecked((int)0x800700E8); // ERROR_NO_DATA
     private static readonly TimeSpan TransferTimeout = TimeSpan.FromMilliseconds(500);
     private readonly NamedPipeServerStream listener;
+    private int receiveInProgress;
 
     private LocalStatuslinePipe(NamedPipeServerStream listener) => this.listener = listener;
 
@@ -105,7 +107,44 @@ public sealed class LocalStatuslinePipe : IDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        await listener.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Interlocked.CompareExchange(ref receiveInProgress, 1, 0) != 0)
+            throw new InvalidOperationException("Only one receive can be active on this Statusline pipe.");
+
+        try
+        {
+            try
+            {
+                await listener.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException exception) when (exception.HResult == ClientClosedBeforeConnectHResult)
+            {
+                // Windows still has a previous client to disconnect although .NET never observed a connection.
+                if (!DisconnectNamedPipe(listener.SafePipeHandle))
+                    throw new Win32Exception(Marshal.GetLastPInvokeError());
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+
+            try
+            {
+                return await ReadFrameAsync(expectedProvider, clock, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                listener.Disconnect();
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref receiveInProgress, 0);
+        }
+    }
+
+    private async Task<ProviderSnapshot?> ReadFrameAsync(ProviderId expectedProvider, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TransferTimeout);
         // The underlying Windows handle is in message mode. One extra byte detects oversized messages
@@ -127,12 +166,9 @@ public sealed class LocalStatuslinePipe : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
-        finally
-        {
-            listener.Disconnect();
-        }
     }
 
+    /// <summary>Closes the channel after the owner cancels and awaits any active receive.</summary>
     public void Dispose() => listener.Dispose();
 
     [StructLayout(LayoutKind.Sequential)]
@@ -153,6 +189,10 @@ public sealed class LocalStatuslinePipe : IDisposable
         SetLastError = true)]
     private static extern SafePipeHandle CreateNamedPipe(string name, uint openMode, uint pipeMode,
         uint maximumInstances, uint outputBufferSize, uint inputBufferSize, uint timeout, ref SecurityAttributes attributes);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DisconnectNamedPipe(SafePipeHandle pipe);
 
     [DllImport("kernel32.dll", ExactSpelling = true)]
     private static extern IntPtr LocalFree(IntPtr memory);

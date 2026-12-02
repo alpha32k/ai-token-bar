@@ -87,6 +87,7 @@ The initial Phase 2 build passed 43 automated cases. The re-audit fixed overlay 
 - The Windows proof verified the installed Codex executable's signature, stdio support and generated quota response schema. The supported authentication path for this new application and safe account invalidation remain open. Live polling requires that proof under D61 and D79.
 - Each provider has an offline parser for the documented quota fields and separate fixture tests. The local Statusline transport has automated synthetic IPC tests. Deployment of a callback, consented configuration, session/account isolation, freshness calibration and live acceptance remain open under D80–88.
 - Production exposes the disconnected state until the applicable integration gates pass. Review the [provider verification status](PROVIDERS.md#phase-3-verification-status) and [Phase 3 test evidence](TESTING.md#phase-3-offline-evidence).
+- Phase 3 is complete only after real official quota data from all three providers has been verified in the AI Token Bar GUI. See the [actions before live GUI acceptance](PROVIDERS.md#actions-before-live-gui-acceptance).
 
 ## Scope guard
 

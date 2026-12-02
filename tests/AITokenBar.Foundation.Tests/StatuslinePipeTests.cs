@@ -17,6 +17,9 @@ internal static class StatuslinePipeTests
         (nameof(PipeObservesAtReceiptAndReusesListener), PipeObservesAtReceiptAndReusesListener),
         (nameof(PipeReleasesSilentClient), PipeReleasesSilentClient),
         (nameof(PipeKeepsChannelsSeparate), PipeKeepsChannelsSeparate),
+        (nameof(PipeRejectsConcurrentReceivesAndRecovers), PipeRejectsConcurrentReceivesAndRecovers),
+        (nameof(PipeCancelsConnectedReadAndReleasesChannel), PipeCancelsConnectedReadAndReleasesChannel),
+        (nameof(PipeRecoversWhenClientClosesBeforeReceive), PipeRecoversWhenClientClosesBeforeReceive),
         (nameof(PipeCanBeCancelledAndFailsQuicklyWithoutReceiver), PipeCanBeCancelledAndFailsQuicklyWithoutReceiver)
     ];
 
@@ -166,5 +169,96 @@ internal static class StatuslinePipeTests
         public DateTimeOffset UtcNow { get; set; } = utcNow;
 
         public override DateTimeOffset GetUtcNow() => UtcNow;
+    }
+
+    private static async Task PipeRejectsConcurrentReceivesAndRecovers()
+    {
+        var channel = Guid.NewGuid();
+        using var listener = LocalStatuslinePipe.Listen(channel);
+        using var firstCancellation = new CancellationTokenSource();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var first = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, firstCancellation.Token);
+        var rejected = false;
+        try
+        {
+            var second = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, deadline.Token);
+            try
+            {
+                await second.WaitAsync(deadline.Token);
+            }
+            catch (InvalidOperationException exception)
+                when (exception.Message == "Only one receive can be active on this Statusline pipe.")
+            {
+                rejected = true;
+            }
+        }
+        finally
+        {
+            firstCancellation.Cancel();
+            await AssertCancelledAsync(first);
+        }
+        Assert.True(rejected);
+        await AssertAcceptsInvalidFrameAsync(listener, channel);
+    }
+
+    private static async Task PipeCancelsConnectedReadAndReleasesChannel()
+    {
+        var channel = Guid.NewGuid();
+        using (var listener = LocalStatuslinePipe.Listen(channel))
+        {
+            using var cancellation = new CancellationTokenSource();
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, cancellation.Token);
+            using (var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+            {
+                await client.ConnectAsync(deadline.Token);
+                cancellation.Cancel();
+                await AssertCancelledAsync(receive);
+            }
+            await AssertAcceptsInvalidFrameAsync(listener, channel);
+        }
+
+        using var replacement = LocalStatuslinePipe.Listen(channel);
+        await AssertAcceptsInvalidFrameAsync(replacement, channel);
+    }
+
+    private static async Task PipeRecoversWhenClientClosesBeforeReceive()
+    {
+        var channel = Guid.NewGuid();
+        using var listener = LocalStatuslinePipe.Listen(channel);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        using (var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+        {
+            await client.ConnectAsync(deadline.Token);
+        }
+
+        Assert.True(await listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, deadline.Token) is null);
+        await AssertAcceptsInvalidFrameAsync(listener, channel);
+    }
+
+    private static async Task AssertAcceptsInvalidFrameAsync(LocalStatuslinePipe listener, Guid channel)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, deadline.Token);
+        using var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await client.ConnectAsync(deadline.Token);
+        await client.WriteAsync(new byte[] { 0 }, deadline.Token);
+        Assert.True(await receive is null);
+    }
+
+    private static async Task AssertCancelledAsync(Task operation)
+    {
+        try
+        {
+            await operation.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        throw new Exception("Expected the receive operation to be cancelled.");
     }
 }

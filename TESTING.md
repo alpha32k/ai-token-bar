@@ -61,6 +61,12 @@ Verified 2026-12-02 with the isolated .NET SDK 10.0.404 on Windows 10 Pro 22H2 x
 
 No account data, real provider configuration, or model calls were used. See [provider gates](PROVIDERS.md#phase-3-verification-status) for the outstanding live tests.
 
+### Phase 3 installation and Windows IPC follow-up
+
+On the same experimental Windows host, a metadata-only recheck found valid OpenAI and Google signatures for the Codex and Antigravity executables. Claude Code was absent from PATH and the native, WinGet, and npm installation locations checked. No provider process was started.
+
+The isolated Release build using `--artifacts-path artifacts/phase3-runtime-verify` had 0 warnings and 0 errors. The suite run against that output passed 69/69 cases. Three new cases use only empty or invalid local pipe traffic to cover overlapping receive attempts, cancelling a connected read, and recovery from a client that closes before accept. The review reproduced the connection failures and checked first-instance ownership and the same-user DACL. Live quota and GUI evidence remains pending for all three providers.
+
 ## Automated coverage
 
 | Area | Required cases |
