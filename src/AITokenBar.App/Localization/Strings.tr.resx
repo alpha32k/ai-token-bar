@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>AI Token Bar</value></data>
+  <data name="NotConnected" xml:space="preserve"><value>Bağlı değil</value></data>
+  <data name="Pin" xml:space="preserve"><value>Paneli açık tut</value></data>
+  <data name="Update" xml:space="preserve"><value>Uygulama güncellemesi</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Kotaları yenile</value></data>
+  <data name="Settings" xml:space="preserve"><value>Ayarlar</value></data>
+  <data name="HideNotch" xml:space="preserve"><value>Çentiği gizle</value></data>
+  <data name="Exit" xml:space="preserve"><value>Uygulamadan çık</value></data>
+  <data name="DragNotch" xml:space="preserve"><value>Çentiği taşı veya aç</value></data>
+  <data name="Codex" xml:space="preserve"><value>Codex</value></data>
+  <data name="ClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="Antigravity" xml:space="preserve"><value>Google Antigravity</value></data>
+  <data name="ExpandProvider" xml:space="preserve"><value>{0} bölümünü aç</value></data>
+  <data name="CollapseProvider" xml:space="preserve"><value>{0} bölümünü kapat</value></data>
+  <data name="ProviderRefresh" xml:space="preserve"><value>{0} kotasını yenile</value></data>
+  <data name="QuotaRowUsed" xml:space="preserve"><value>{0} · Kullanılan</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Yeni kota verisi bekleniyor</value></data>
+  <data name="ConsentRequired" xml:space="preserve"><value>İzin gerekiyor</value></data>
+  <data name="ProviderUnsupported" xml:space="preserve"><value>Sağlayıcı sürümü desteklenmiyor</value></data>
+  <data name="Stale" xml:space="preserve"><value>Kota bilgisi alınamadı. Gösterilen veriler güncel değil.</value></data>
+  <data name="QuotaUnavailable" xml:space="preserve"><value>Kota bilgisi alınamadı</value></data>
+  <data name="LastSuccessful" xml:space="preserve"><value>Son başarılı güncelleme {0}</value></data>
+  <data name="UnavailableValue" xml:space="preserve"><value>—</value></data>
+  <data name="QuotaFiveHour" xml:space="preserve"><value>5 saatlik kota</value></data>
+  <data name="QuotaWeekly" xml:space="preserve"><value>Haftalık kota</value></data>
+  <data name="QuotaGeminiFiveHour" xml:space="preserve"><value>5 saatlik kota</value></data>
+  <data name="QuotaGeminiWeekly" xml:space="preserve"><value>Haftalık kota</value></data>
+  <data name="QuotaPartnerFiveHour" xml:space="preserve"><value>5 saatlik kota</value></data>
+  <data name="QuotaPartnerWeekly" xml:space="preserve"><value>Haftalık kota</value></data>
+  <data name="GeminiGroup" xml:space="preserve"><value>Gemini</value></data>
+  <data name="PartnerGroup" xml:space="preserve"><value>Claude ve GPT</value></data>
+  <data name="ResetAt" xml:space="preserve"><value>Sıfırlanma {0}</value></data>
+  <data name="Startup" xml:space="preserve"><value>Windows açılışında çalıştır</value></data>
+  <data name="StartupSetup" xml:space="preserve"><value>Windows başlangıç kaydı kurulumdan sonra uygulanır.</value></data>
+  <data name="LowQuota" xml:space="preserve"><value>Düşük kota bildirimi</value></data>
+  <data name="Threshold" xml:space="preserve"><value>Bildirim eşiği</value></data>
+  <data name="RememberSections" xml:space="preserve"><value>Açık bölümleri hatırla</value></data>
+  <data name="Animations" xml:space="preserve"><value>Arayüz animasyonları</value></data>
+  <data name="AutomaticRefresh" xml:space="preserve"><value>Otomatik yenileme</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} dk</value></data>
+  <data name="Theme" xml:space="preserve"><value>Tema</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Windows</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Koyu</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Açık</value></data>
+  <data name="Language" xml:space="preserve"><value>Dil</value></data>
+  <data name="LanguageSystem" xml:space="preserve"><value>Sistem</value></data>
+  <data name="LanguageTurkish" xml:space="preserve"><value>Türkçe</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="QuotaDisplay" xml:space="preserve"><value>Kota gösterimi</value></data>
+  <data name="QuotaRemaining" xml:space="preserve"><value>Kalan</value></data>
+  <data name="QuotaUsed" xml:space="preserve"><value>Kullanılan</value></data>
+  <data name="ResetDisplay" xml:space="preserve"><value>Sıfırlanma zamanı</value></data>
+  <data name="ResetHover" xml:space="preserve"><value>Üzerine gelince</value></data>
+  <data name="ResetAlways" xml:space="preserve"><value>Her zaman</value></data>
+  <data name="ResetHidden" xml:space="preserve"><value>Gizli</value></data>
+  <data name="Display" xml:space="preserve"><value>Ekran</value></data>
+  <data name="DisplayChoice" xml:space="preserve"><value>Ekran {0}</value></data>
+  <data name="PrimaryDisplayChoice" xml:space="preserve"><value>Ekran {0} (birincil)</value></data>
+  <data name="ResetPosition" xml:space="preserve"><value>Çentik konumunu sıfırla</value></data>
+  <data name="Connections" xml:space="preserve"><value>Sağlayıcı bağlantıları</value></data>
+  <data name="Connect" xml:space="preserve"><value>Bağlan</value></data>
+  <data name="Disconnect" xml:space="preserve"><value>Bağlantıyı kes</value></data>
+  <data name="ProviderConnectTitle" xml:space="preserve"><value>{0} bağlansın mı?</value></data>
+  <data name="ConsentExplanation" xml:space="preserve"><value>AI Token Bar’ın kota değerlerini alabilmesi için bu sağlayıcının Statusline ayarını yapılandırmasına izin ver. Bağlantıyı daha sonra kesebilirsin.</value></data>
+  <data name="ConnectionsUnavailable" xml:space="preserve"><value>Bu derlemede sağlayıcı bağlantısı kullanılamıyor.</value></data>
+  <data name="About" xml:space="preserve"><value>Hakkında</value></data>
+  <data name="Version" xml:space="preserve"><value>Sürüm</value></data>
+  <data name="Developer" xml:space="preserve"><value>Geliştirici</value></data>
+  <data name="License" xml:space="preserve"><value>Lisans</value></data>
+  <data name="Repository" xml:space="preserve"><value>Depo</value></data>
+  <data name="Issues" xml:space="preserve"><value>Sorun bildirimi</value></data>
+  <data name="RepositoryUnavailable" xml:space="preserve"><value>Depo bağlantıları resmî depo doğrulandıktan sonra kullanılabilir.</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Güncellemeleri denetle</value></data>
+  <data name="UpdatesUnavailable" xml:space="preserve"><value>Bu derlemede güncelleme denetimi kullanılamıyor.</value></data>
+  <data name="UpdateConfirmation" xml:space="preserve"><value>AI Token Bar güncellensin mi?</value></data>
+  <data name="Updating" xml:space="preserve"><value>AI Token Bar güncelleniyor…</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>Güncelleme başarısız oldu. Mevcut sürüm kullanılabilir.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Vazgeç</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>Güncelle</value></data>
+  <data name="Retry" xml:space="preserve"><value>Tekrar dene</value></data>
+  <data name="SettingsUnavailable" xml:space="preserve"><value>Ayarlar yüklenemedi veya kaydedilemedi.</value></data>
+</root>

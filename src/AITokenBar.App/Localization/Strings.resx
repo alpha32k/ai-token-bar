@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>AI Token Bar</value></data>
+  <data name="NotConnected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="Pin" xml:space="preserve"><value>Keep panel open</value></data>
+  <data name="Update" xml:space="preserve"><value>Application update</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh quotas</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="HideNotch" xml:space="preserve"><value>Hide notch</value></data>
+  <data name="Exit" xml:space="preserve"><value>Exit</value></data>
+  <data name="DragNotch" xml:space="preserve"><value>Move or open the notch</value></data>
+  <data name="Codex" xml:space="preserve"><value>Codex</value></data>
+  <data name="ClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="Antigravity" xml:space="preserve"><value>Google Antigravity</value></data>
+  <data name="ExpandProvider" xml:space="preserve"><value>Expand {0}</value></data>
+  <data name="CollapseProvider" xml:space="preserve"><value>Collapse {0}</value></data>
+  <data name="ProviderRefresh" xml:space="preserve"><value>Refresh {0} quota</value></data>
+  <data name="QuotaRowUsed" xml:space="preserve"><value>{0} · Used</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Waiting for new quota data</value></data>
+  <data name="ConsentRequired" xml:space="preserve"><value>Permission required</value></data>
+  <data name="ProviderUnsupported" xml:space="preserve"><value>Provider version is unsupported</value></data>
+  <data name="Stale" xml:space="preserve"><value>Quota unavailable. Displayed data is not current.</value></data>
+  <data name="QuotaUnavailable" xml:space="preserve"><value>Quota unavailable</value></data>
+  <data name="LastSuccessful" xml:space="preserve"><value>Last successful update {0}</value></data>
+  <data name="UnavailableValue" xml:space="preserve"><value>—</value></data>
+  <data name="QuotaFiveHour" xml:space="preserve"><value>5-hour limit</value></data>
+  <data name="QuotaWeekly" xml:space="preserve"><value>Weekly limit</value></data>
+  <data name="QuotaGeminiFiveHour" xml:space="preserve"><value>5-hour limit</value></data>
+  <data name="QuotaGeminiWeekly" xml:space="preserve"><value>Weekly limit</value></data>
+  <data name="QuotaPartnerFiveHour" xml:space="preserve"><value>5-hour limit</value></data>
+  <data name="QuotaPartnerWeekly" xml:space="preserve"><value>Weekly limit</value></data>
+  <data name="GeminiGroup" xml:space="preserve"><value>Gemini</value></data>
+  <data name="PartnerGroup" xml:space="preserve"><value>Claude &amp; GPT</value></data>
+  <data name="ResetAt" xml:space="preserve"><value>Resets {0}</value></data>
+  <data name="Startup" xml:space="preserve"><value>Run on Windows startup</value></data>
+  <data name="StartupSetup" xml:space="preserve"><value>Windows startup registration takes effect after installation.</value></data>
+  <data name="LowQuota" xml:space="preserve"><value>Low quota notifications</value></data>
+  <data name="Threshold" xml:space="preserve"><value>Notification threshold</value></data>
+  <data name="RememberSections" xml:space="preserve"><value>Remember expanded sections</value></data>
+  <data name="Animations" xml:space="preserve"><value>Interface animations</value></data>
+  <data name="AutomaticRefresh" xml:space="preserve"><value>Automatic refresh</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Windows</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageSystem" xml:space="preserve"><value>System</value></data>
+  <data name="LanguageTurkish" xml:space="preserve"><value>Türkçe</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="QuotaDisplay" xml:space="preserve"><value>Quota display</value></data>
+  <data name="QuotaRemaining" xml:space="preserve"><value>Remaining</value></data>
+  <data name="QuotaUsed" xml:space="preserve"><value>Used</value></data>
+  <data name="ResetDisplay" xml:space="preserve"><value>Reset time</value></data>
+  <data name="ResetHover" xml:space="preserve"><value>On hover</value></data>
+  <data name="ResetAlways" xml:space="preserve"><value>Always</value></data>
+  <data name="ResetHidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="Display" xml:space="preserve"><value>Display</value></data>
+  <data name="DisplayChoice" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="PrimaryDisplayChoice" xml:space="preserve"><value>Display {0} (primary)</value></data>
+  <data name="ResetPosition" xml:space="preserve"><value>Reset notch position</value></data>
+  <data name="Connections" xml:space="preserve"><value>Provider connections</value></data>
+  <data name="Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ProviderConnectTitle" xml:space="preserve"><value>Connect {0}?</value></data>
+  <data name="ConsentExplanation" xml:space="preserve"><value>Allow AI Token Bar to configure this provider’s Statusline so it can receive quota values. You can disconnect later.</value></data>
+  <data name="ConnectionsUnavailable" xml:space="preserve"><value>Provider integration is unavailable in this build.</value></data>
+  <data name="About" xml:space="preserve"><value>About</value></data>
+  <data name="Version" xml:space="preserve"><value>Version</value></data>
+  <data name="Developer" xml:space="preserve"><value>Developer</value></data>
+  <data name="License" xml:space="preserve"><value>License</value></data>
+  <data name="Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Issues" xml:space="preserve"><value>Issues</value></data>
+  <data name="RepositoryUnavailable" xml:space="preserve"><value>Repository links become available after the official repository is verified.</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="UpdatesUnavailable" xml:space="preserve"><value>Update checking is unavailable in this build.</value></data>
+  <data name="UpdateConfirmation" xml:space="preserve"><value>Update AI Token Bar?</value></data>
+  <data name="Updating" xml:space="preserve"><value>Updating AI Token Bar…</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>The update failed. The existing version is still available.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="SettingsUnavailable" xml:space="preserve"><value>Settings could not be saved or loaded.</value></data>
+</root>

@@ -1,0 +1,229 @@
+<Window x:Class="AITokenBar.App.Views.NotchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AITokenBar.App.Views"
+        xmlns:models="clr-namespace:AITokenBar.App.ViewModels"
+        Title="{Binding Strings[Title]}" Width="120" Height="24"
+        WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+        Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        MouseEnter="PointerBoundary" MouseLeave="PointerBoundary"
+        PreviewMouseDown="MainPointerDown" PreviewMouseMove="MoveDrag"
+        PreviewMouseLeftButtonUp="FinishDrag" LostMouseCapture="CancelDrag"
+        PreviewKeyDown="MainKeyDown" Deactivated="OutsideApplication"
+        SourceInitialized="InitializeHandle" DpiChanged="WindowDpiChanged" SizeChanged="WindowSizeChanged">
+  <Border BorderThickness="1,0,1,1" BorderBrush="{DynamicResource EdgeBrush}" CornerRadius="0,0,14,14"
+          Background="{DynamicResource ShellBrush}">
+    <Grid ClipToBounds="True">
+      <Grid x:Name="NotchGrip" Background="Transparent" Focusable="True" Cursor="SizeWE"
+            AutomationProperties.Name="{Binding Strings[DragNotch]}" PreviewMouseLeftButtonDown="ArmDrag">
+        <Border Width="33" Height="3" CornerRadius="1.5" Background="{DynamicResource SubtleTextBrush}"
+                HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Grid>
+      <DockPanel x:Name="PanelContent" Width="358" HorizontalAlignment="Center" VerticalAlignment="Top"
+                 Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+        <Grid DockPanel.Dock="Top" Margin="13,6,10,5">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <Border Background="Transparent" Cursor="SizeWE" PreviewMouseLeftButtonDown="ArmDrag">
+            <TextBlock Text="{Binding Strings[Title]}" FontWeight="SemiBold" FontSize="15"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </Border>
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <ToggleButton x:Name="PinButton" Click="TogglePin" Style="{StaticResource IconToggle}"
+                    ToolTip="{Binding Strings[Pin]}" AutomationProperties.Name="{Binding Strings[Pin]}">
+              <Path Style="{StaticResource LineIcon}" Data="{StaticResource PinIcon}" />
+            </ToggleButton>
+            <Button Click="OpenUpdate" ToolTip="{Binding Strings[Update]}" AutomationProperties.Name="{Binding Strings[Update]}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                  <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+                  <Setter Property="IsEnabled" Value="False" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsUpdateHighlighted}" Value="True">
+                      <Setter Property="Foreground" Value="{DynamicResource UpdateBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Available}">
+                      <Setter Property="IsEnabled" Value="True" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Failed}">
+                      <Setter Property="IsEnabled" Value="True" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <Path Style="{StaticResource LineIcon}" Data="{StaticResource UpdateIcon}" />
+            </Button>
+            <Button Click="GlobalRefresh" Style="{StaticResource IconButton}" IsEnabled="{Binding CanRefresh}"
+                    ToolTip="{Binding Strings[Refresh]}" AutomationProperties.Name="{Binding Strings[Refresh]}">
+              <Path Style="{StaticResource LineIcon}" Data="{StaticResource RefreshIcon}" />
+            </Button>
+            <Button x:Name="SettingsButton" Click="ToggleSettings" Style="{StaticResource IconButton}"
+                    ToolTip="{Binding Strings[Settings]}" AutomationProperties.Name="{Binding Strings[Settings]}">
+              <Grid>
+                <Path Style="{StaticResource LineIcon}" Data="{StaticResource SettingsIcon}" />
+                <Ellipse Width="5" Height="5" Fill="{DynamicResource UpdateBrush}" HorizontalAlignment="Right"
+                         VerticalAlignment="Top" Visibility="{Binding IsUpdateHighlighted, Converter={StaticResource BooleanVisibility}}" />
+              </Grid>
+            </Button>
+          </StackPanel>
+        </Grid>
+        <ScrollViewer x:Name="PanelScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      PanningMode="VerticalOnly" Focusable="False">
+          <StackPanel Margin="10,0,10,9">
+            <ItemsControl ItemsSource="{Binding Providers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="0,1,0,0" Padding="3,2,0,3">
+                    <StackPanel>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="20" /><ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" FontWeight="SemiBold" />
+                        <Button Grid.Column="2" Click="ProviderRefresh" Tag="{Binding}" IsEnabled="{Binding CanRefresh}"
+                                Style="{StaticResource IconButton}"
+                                ToolTip="{Binding RefreshAction}" AutomationProperties.Name="{Binding RefreshAction}">
+                          <Grid>
+                            <Path Data="{StaticResource RefreshIcon}">
+                              <Path.Style>
+                                <Style TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRefreshing}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Path.Style>
+                            </Path>
+                            <Path Style="{StaticResource Spinner}" Visibility="{Binding IsRefreshing, Converter={StaticResource BooleanVisibility}}" />
+                          </Grid>
+                        </Button>
+                        <Button Grid.Column="3" Click="ToggleProvider" Tag="{Binding}" Style="{StaticResource IconButton}"
+                                IsEnabled="{Binding CanExpand}" ToolTip="{Binding SectionAction}" AutomationProperties.Name="{Binding SectionAction}">
+                          <Path>
+                            <Path.Style>
+                              <Style TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                                <Setter Property="Data" Value="{StaticResource RightIcon}" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Data" Value="{StaticResource DownIcon}" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Path.Style>
+                          </Path>
+                        </Button>
+                      </Grid>
+                      <TextBlock Text="{Binding StatusText}" Style="{StaticResource OptionalText}" TextWrapping="Wrap"
+                                 Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" Margin="20,0,5,5" />
+                      <StackPanel Margin="20,2,9,3" Visibility="{Binding IsExpanded, Converter={StaticResource BooleanVisibility}}">
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <StackPanel Margin="0,1,0,7" ToolTip="{Binding ResetTooltip}">
+                                <TextBlock Text="{Binding GroupLabel}" Style="{StaticResource OptionalText}"
+                                           Foreground="{DynamicResource SubtleTextBrush}" FontWeight="SemiBold" Margin="0,3,0,3" />
+                                <DockPanel Margin="0,0,0,4">
+                                  <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" Margin="8,0,0,0" />
+                                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <Grid>
+                                  <Border Height="5" Background="{DynamicResource TrackBrush}" CornerRadius="2.5" />
+                                  <ProgressBar Value="{Binding Fill, Mode=OneWay, TargetNullValue=0}" Style="{StaticResource QuotaBar}"
+                                               Visibility="{Binding HasQuota, Converter={StaticResource BooleanVisibility}}"
+                                               AutomationProperties.Name="{Binding Label}" />
+                                </Grid>
+                                <TextBlock Text="{Binding Reset}" Style="{StaticResource OptionalText}"
+                                           Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" Margin="0,4,0,0" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding LastSuccessful}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Margin="0,6,0,0" Padding="9" CornerRadius="7" Background="{DynamicResource RaisedBrush}"
+                    BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Confirming}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                    <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Updating}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                    <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Failed}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
+              <StackPanel>
+                <TextBlock TextWrapping="Wrap">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Confirming}"><Setter Property="Text" Value="{Binding Strings[UpdateConfirmation]}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Updating}"><Setter Property="Text" Value="{Binding Strings[Updating]}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Failed}"><Setter Property="Text" Value="{Binding Strings[UpdateFailed]}" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                  <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Confirming}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </StackPanel.Style>
+                  <Button Content="{Binding Strings[Cancel]}" Click="CancelUpdate" Style="{StaticResource UtilityButton}" Margin="0,0,6,0" />
+                  <Button Content="{Binding Strings[ConfirmUpdate]}" Click="ConfirmUpdate" Style="{StaticResource UtilityButton}" />
+                </StackPanel>
+                <Path Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Margin="0,6,0,0">
+                  <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource Spinner}">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Updating}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Path.Style>
+                </Path>
+                <Button Content="{Binding Strings[Retry]}" Click="OpenUpdate" HorizontalAlignment="Right" Margin="0,6,0,0">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource UtilityButton}">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                      <Style.Triggers><DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Failed}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
+              </StackPanel>
+            </Border>
+            <Border Margin="0,6,0,0" Padding="9" CornerRadius="7" Background="{DynamicResource RaisedBrush}"
+                    BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Style.Triggers><DataTrigger Binding="{Binding ConsentProvider}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                </Style>
+              </Border.Style>
+              <StackPanel>
+                <TextBlock Text="{Binding ConsentTitle}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Strings[ConsentExplanation]}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                  <Button Content="{Binding Strings[Cancel]}" Style="{StaticResource UtilityButton}" Click="DeclineConnection" Margin="0,0,6,0" />
+                  <Button Content="{Binding Strings[Connect]}" Style="{StaticResource UtilityButton}" Click="AcceptConnection" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+      <Popup x:Name="SettingsOverlay" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Custom"
+             AllowsTransparency="True" PopupAnimation="None" StaysOpen="True">
+        <local:SettingsPanel x:Name="SettingsView" DataContext="{Binding PlacementTarget.DataContext, ElementName=SettingsOverlay}" />
+      </Popup>
+    </Grid>
+  </Border>
+</Window>

@@ -1,0 +1,137 @@
+<UserControl x:Class="AITokenBar.App.Views.SettingsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="320" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource TextBrush}"
+             UseLayoutRounding="True" KeyboardNavigation.TabNavigation="Cycle">
+  <Border x:Name="Surface" Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+          BorderThickness="1" CornerRadius="11" Padding="12,10">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Strings[Settings]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    PanningMode="VerticalOnly">
+        <StackPanel Margin="0,0,5,0">
+          <TextBlock Text="{Binding SettingsMessage}" Style="{StaticResource OptionalText}" TextWrapping="Wrap"
+                     Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6" />
+        <CheckBox x:Name="StartupToggle" Style="{StaticResource SettingsToggle}" Content="{Binding Strings[Startup]}"
+                  IsChecked="{Binding Settings.StartupEnabled, Mode=OneWay}" Click="TogglePreference" ToolTip="{Binding Strings[StartupSetup]}" />
+        <CheckBox x:Name="LowQuotaToggle" Style="{StaticResource SettingsToggle}" Content="{Binding Strings[LowQuota]}"
+                  IsChecked="{Binding Settings.LowQuotaEnabled, Mode=OneWay}" Click="TogglePreference" />
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[Threshold]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="ThresholdPicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[Threshold]}"
+                    ItemsSource="{Binding ThresholdChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <CheckBox x:Name="RememberToggle" Style="{StaticResource SettingsToggle}" Content="{Binding Strings[RememberSections]}"
+                  IsChecked="{Binding Settings.RememberSections, Mode=OneWay}" Click="TogglePreference" />
+        <CheckBox x:Name="AnimationToggle" Style="{StaticResource SettingsToggle}" Content="{Binding Strings[Animations]}"
+                  IsChecked="{Binding Settings.AnimationEnabled, Mode=OneWay}" Click="TogglePreference" />
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[AutomaticRefresh]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="RefreshPicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[AutomaticRefresh]}"
+                    ItemsSource="{Binding RefreshChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[Theme]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="ThemePicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[Theme]}"
+                    ItemsSource="{Binding ThemeChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[Language]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="LanguagePicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[Language]}"
+                    ItemsSource="{Binding LanguageChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[QuotaDisplay]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="QuotaPicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[QuotaDisplay]}"
+                    ItemsSource="{Binding DisplayModeChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[ResetDisplay]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="ResetPicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[ResetDisplay]}"
+                    ItemsSource="{Binding ResetChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+        <Grid Margin="0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Strings[Display]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ComboBox x:Name="MonitorPicker" Grid.Column="1" Style="{StaticResource SettingsPicker}"
+                    AutomationProperties.Name="{Binding Strings[Display]}"
+                    ItemsSource="{Binding MonitorChoices}"
+                    SelectionChanged="SelectPreference" DropDownOpened="PickerOpened" DropDownClosed="PickerClosed" />
+        </Grid>
+          <Button Content="{Binding Strings[ResetPosition]}" Style="{StaticResource UtilityButton}"
+                  HorizontalAlignment="Left" Margin="0,5,0,9" Click="ResetPosition" />
+          <Border Height="1" Background="{DynamicResource EdgeBrush}" />
+          <TextBlock Text="{Binding Strings[Connections]}" FontWeight="SemiBold" Margin="0,9,0,4" />
+          <ItemsControl ItemsSource="{Binding Providers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,3">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,5,0">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource OptionalText}" TextWrapping="Wrap"
+                               FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="{Binding ConnectionCaption}" Tag="{Binding}" Click="ConnectionClick"
+                          ToolTip="{Binding DataContext.Strings[ConnectionsUnavailable], RelativeSource={RelativeSource AncestorType=UserControl}}"
+                          ToolTipService.ShowOnDisabled="True">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource UtilityButton}">
+                        <Setter Property="IsEnabled" Value="False" />
+                        <Style.Triggers>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding AllowsStatusline}" Value="True" />
+                              <Condition Binding="{Binding DataContext.CanManageConnections, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="IsEnabled" Value="True" />
+                          </MultiDataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Height="1" Background="{DynamicResource EdgeBrush}" Margin="0,9,0,7" />
+          <Expander x:Name="AboutExpander" Header="{Binding Strings[About]}" Foreground="{DynamicResource TextBrush}"
+                    Margin="0,0,0,7" Padding="0">
+            <StackPanel Margin="4,6,0,0">
+              <TextBlock Margin="0,2"><Run Text="{Binding Strings[Version], Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Version, Mode=OneWay}" /></TextBlock>
+              <TextBlock Margin="0,2"><Run Text="{Binding Strings[Developer], Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Developer, Mode=OneWay}" /></TextBlock>
+              <TextBlock Margin="0,2"><Run Text="{Binding Strings[License], Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding License, Mode=OneWay}" /></TextBlock>
+              <TextBlock Margin="0,2" TextWrapping="Wrap"><Run Text="{Binding Strings[Repository], Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Repository, Mode=OneWay}" /></TextBlock>
+              <Button Content="{Binding Strings[Issues]}" Style="{StaticResource UtilityButton}" IsEnabled="False"
+                      ToolTipService.ShowOnDisabled="True" ToolTip="{Binding Strings[RepositoryUnavailable]}"
+                      Margin="0,4,0,0" HorizontalAlignment="Left" />
+              <Button Content="{Binding Strings[CheckUpdates]}" Style="{StaticResource UtilityButton}"
+                      IsEnabled="{Binding CanCheckUpdates}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="{Binding Strings[UpdatesUnavailable]}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="CheckUpdates" />
+            </StackPanel>
+          </Expander>
+          <Button Content="{Binding Strings[Exit]}" Style="{StaticResource UtilityButton}"
+                  HorizontalAlignment="Left" Click="ExitClick" Margin="0,2,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

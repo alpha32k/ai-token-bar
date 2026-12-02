@@ -1,0 +1,68 @@
+# Testing and release gates
+
+Record results against real builds. Use synthetic redacted fixtures, deterministic time, isolated temporary paths and fake update repos/keys. Never expose real signing keys, provider credentials, or customer data. Test automation and manual checks are both mandatory.
+
+## Phase 1 foundation evidence
+
+Verified 2026-12-02 with the isolated Microsoft .NET SDK 10.0.404, Windows Desktop Runtime 10.0.15 and local Windows 10 Pro 22H2 x64 build 19045.6466. This host provides experimental compatibility evidence for the foundation. The official Windows 10 LTSC and Windows 11 matrix remains pending. Visual and DPI checks begin with the interactive notch in Phase 2.
+
+| Check | Recorded result |
+|---|---|
+| `dotnet build AITokenBar.slnx -c Release --no-incremental` | Exit 0, 0 warnings, 0 errors. |
+| `dotnet run --project tests/AITokenBar.Foundation.Tests -c Release --no-build` | 22/22 passed. Covers defaults, settings validation and recovery, concurrent and reentrant saves, cancellation, locale selection, quota validation, stale data, account generation, refresh sequencing and passive samples. |
+| `dotnet publish src/AITokenBar.App/AITokenBar.App.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o artifacts/foundation/win-x64` | Exit 0. Restored Microsoft runtime packs before publication to the local output folder. Verified bundled CLR, Windows Desktop 10.0.15 and the Turkish resource assembly. |
+| Launch and wait for `AITokenBar.exe` in the framework-dependent and self-contained outputs | Both exited with code 0 within a ten-second timeout. The real settings directory was absent before and after each run. |
+| `dotnet list AITokenBar.slnx package --include-transitive --no-restore` and production source inspection | Framework dependencies only. Production startup uses local preferences and resources. The synthetic provider is compiled only by the test project. |
+
+Independent code review identified and regression tests reproduced two ordering defects. The final run verifies that a reentrant settings edit saves the latest value and an expired refresh cannot complete a newer refresh.
+
+## Phase 2 GUI evidence
+
+Verified 2026-12-02 with .NET SDK 10.0.404 and Desktop Runtime 10.0.15 on Windows 10 Pro 22H2 x64 build 19045.6466. The local WPF corpus ran at 100% DPI and provides experimental compatibility evidence.
+
+| Check | Recorded result |
+|---|---|
+| `dotnet build AITokenBar.slnx -c Release --no-incremental` | Exit 0, 0 warnings, 0 errors. |
+| `dotnet run --project tests/AITokenBar.Foundation.Tests -c Release --no-build` | 43/43 test cases passed. The suite covers the Phase 1 baseline, hover timings, pin and hidden states, display geometry, current-user/session activation, preference autosave, quota presentation, the five WPF reference states and popup reanchoring. |
+| WPF visual comparison | Captured the closed notch, expanded panel, settings overlay, refresh picker, and theme picker in English and Turkish with both light and dark themes. Two additional Turkish dark captures show the eight synthetic quota rows and update confirmation. Inspected the closed/expanded layout, both picker layers and the synthetic quota display. |
+| Independent reviews | Separate presentation and lifecycle reviews found hidden-start flash, popup anchoring and dismissal issues, keyboard-hover interaction, close reentrancy, and quota presentation issues. Corrections were checked against the automated suite. |
+| Self-contained win-x64 preview and duplicate launch | Published locally to `artifacts/phase2/win-x64` with bundled Windows Desktop Runtime 10.0.15 and version 0.1.0-alpha.2. The first process remained responsive in the interactive session, the second exited with code 0, and one process remained for maintainer review. |
+
+The visual cases use temporary settings and test-only samples. Setting `AITOKENBAR_PHASE2_CAPTURE` to a local output directory saves the 22 WPF captures. The desktop capture tool could not target the compact tool window, so the reference comparison used WPF-rendered captures. Physical drag/hover, tray input and full keyboard navigation remain maintainer review items on the local host. Physical mixed-DPI, display removal and fullscreen behavior and the official Windows matrix remain pending.
+
+Provider marks remain gated by verified usage permissions. Live provider, Windows startup registration and update operations are exercised in their implementation phases.
+
+## Automated coverage
+
+| Area | Required cases |
+|---|---|
+| Quota normalization | 0/100 boundaries, fractional precision, remaining/used conversion, missing reset, NaN/infinity, negative/over-100, absent/unknown bucket, duplicate windows, malformed JSON, out-of-order sample |
+| Provider isolation | Concurrent refresh, one failed/slow provider, 15 s timeout, per-provider single-flight, cancellation, no UI thread blocking |
+| Scheduling | Startup, 5 min timer, 10 s hover cooldown, retry sequence 10/30/60 then normal interval, Retry-After, offline/reconnect/resume deduplication, permanent errors |
+| Passive callbacks | No sample means no timestamp advance; new validated sample; disconnected; bridge absent receiver; malformed/oversized input; no model prompts |
+| Account and notification | Clear previous account, reject late old sample, threshold entry/dedup/recovery, no stale alerts, safe fallback where no identity signal |
+| Settings | Defaults, immediate apply, JSON round trip, invalid main recovery from backup, both invalid defaults, interrupted write, schema migration, rollback compatibility, no persistent quota values |
+| IPC/configuration | Local same-user only, reject malformed message, wrong user/remote, preserve Statusline output, consent/decline, disconnect conflict, uninstall cleanup, no unrelated config changes |
+| Update metadata | Stable/newer only, draft/prerelease skip, repo mismatch, malformed version, offline/rate limit, six-hour timer, repeated notification deduplication |
+| Signing and updater | Valid signed manifest, tampered signature/hash/metadata, wrong key, wrong platform/version, unsafe path, substitution attempt, cancel, failed download, interrupted install, new-build crash, rollback recovery, no unsigned fallback |
+| Privacy | No credentials/raw JSON/history in disk/logs, logs expire at seven days, no telemetry, no unexpected network traffic |
+
+## Manual Windows matrix
+
+Start the official x64 matrix with Windows 10 Enterprise LTSC 2021 or IoT Enterprise LTSC 2021 (19044) and Windows 11 25H2 (26200). Record edition, build, runtime patch and DPI and verify current servicing status. Record Windows 10 Pro 22H2 (19045) separately as experimental compatibility. Test fresh install and upgrade, normal user without elevation, clean offline VM with no .NET runtime. Include primary and secondary screens, horizontal and vertical arrangements, mixed DPI, 1080p/1440p/4K, monitor disconnect/reconnect. Test system/light/dark and both languages; system locale unsupported fallback English. Check top-edge positioning and fullscreen limitations, including exclusive fullscreen with no bypass. Test keyboard focus, readable contrast, icon accessibility and no clipping.
+
+Verify visual states: collapsed notch (no text/logo); expanded panel; settings overlay; refresh and theme dropdown layers; drag/collapse and saved position; 50/100 ms hover delays; 100 ms animation toggle; pin session-only; outside click behavior; no panel reflow by popover; dynamic panel height and fixed width; unconnected header; stale faded bars; refresh/spinner positions; settings scroll and no resize; update icon blue, Cancel/Update, loading only, Retry. Test tray right-click toggle/settings/exit, left-click no action, hidden state persistence, second launch reveals notch. Check all settings, locale/theme changes, per-provider reset display and notification modes.
+
+## Real provider verification (release-blocking)
+
+With authorized test accounts and installed provider versions, validate official Codex App Server rate read without handling credentials; validate Claude Code and Antigravity CLI Statusline configuration, callback field availability and plan-dependent windows; prove no AI prompts or quota spending for monitoring. Verify actual reset time, percentage semantics and grouping against provider's own displayed values. Test missing/expired fields, closed sessions, offline/resume, unsupported version, account changes and multiple sessions. Test existing Statusline command preservation, safe decline and removal. Verify provider terms and authentication model for this third-party integration. Where official documentation does not establish a capability, do not mark it passed based on a mock.
+
+## Installer and updater acceptance
+
+All four installer stages, user-writable custom path, no admin rights, both languages and system theme, shortcut/startup and launch checkbox choices. Offline install, cancel/error cleanup, repeat installation, uninstall with both preference choices and provider ownership restoration. End-to-end update from a test stable version via signed release: notification, consent, loading animation, successful restart and settings retention. Simulate download error, wrong signature, corrupt package, disk full, locked files, interrupted update, new-version startup failure and rollback failure. Confirm old version restoration and honest error text. Verify updater exits after completion and no orphaned processes. Check no duplicate instances after relaunch.
+
+## Performance and final gate
+
+Measure idle and active CPU, working set/private memory, startup time, handles, network activity and long-running behavior; reference targets idle CPU <1% and RAM 50–100 MB, record methodology and actual values. Check no busy loops, hidden-panel animation work or persistent updater. Repeat sleep/wake and connectivity changes. If targets missed, optimize or document and obtain approval before stable release.
+
+Release sign-off template: build/tag; tested OS/provider versions; automated results; manual checklist; security and privacy evidence; signature and rollback evidence; dependency/license review; known limitations; maintainer approval. No v1.0.0 until all planned features and required tests pass. Any unresolved critical integration or safety blocker prevents stable publication.
