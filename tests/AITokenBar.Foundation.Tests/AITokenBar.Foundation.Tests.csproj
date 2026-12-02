@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/AITokenBar.App/AITokenBar.App.csproj" />
     <ProjectReference Include="../../src/AITokenBar.Core/AITokenBar.Core.csproj" />
+    <ProjectReference Include="../../src/AITokenBar.Providers/AITokenBar.Providers.csproj" />
   </ItemGroup>
 </Project>

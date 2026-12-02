@@ -7,7 +7,8 @@ internal static class Program
         var cases = SettingsTests.Cases.Concat(FoundationViewModelTests.Cases)
             .Concat(ProviderTests.Cases).Concat(NotchInteractionTests.Cases)
             .Concat(DisplayTopologyTests.Cases).Concat(SingleInstanceTests.Cases)
-            .Concat(NotchPresentationTests.Cases).Concat(PhaseTwoRegressionTests.Cases).ToArray();
+            .Concat(NotchPresentationTests.Cases).Concat(PhaseTwoRegressionTests.Cases)
+            .Concat(ProviderContractTests.Cases).Concat(StatuslinePipeTests.Cases).ToArray();
         var failures = 0;
         foreach (var (name, test) in cases)
         {

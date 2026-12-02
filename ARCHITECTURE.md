@@ -19,6 +19,8 @@ src/
 
 Use MVVM: views display data and route gestures; view models expose commands and state; services own provider access, settings, scheduling, notifications, monitor positioning, connectivity, update checks and IPC. No raw provider payload in view models. Prefer dependency injection via simple composition root; no runtime plugin DLL loading. Provider modules independently implement common contracts. Phase 1 establishes App and Core plus the foundation tests.
 
+Phase 3 currently adds the `AITokenBar.Providers` library with independent quota parsers and an offline Windows Statusline transport. The tests reference this library directly. Production composition remains disconnected pending the provider and consent gates in [PROVIDERS.md](PROVIDERS.md#phase-3-verification-status).
+
 ## Proposed internal contract
 
 `IQuotaProvider` exposes immutable provider ID, capabilities (pull vs passive, connection management), availability check, cancellable refresh/check, and validated snapshot notification. `QuotaWindow` carries a normalized bucket/window ID, localized display key, remaining percentage (finite [0,100] or unavailable), optional reset UTC instant and source-defined window duration when available. Provider adapters must allowlist upstream mappings. `ProviderSnapshot` assigns an observation time in UTC to its immutable windows. `ProviderState` separates availability and freshness from refresh-in-flight. It tracks an account generation for pushed samples and a separate sequence for each refresh operation. Reject old generations, expired refresh responses, foreign provider samples and out-of-order observations. Parse missing windows as unavailable.

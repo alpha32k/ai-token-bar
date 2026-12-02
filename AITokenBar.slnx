@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/AITokenBar.App/AITokenBar.App.csproj" />
     <Project Path="src/AITokenBar.Core/AITokenBar.Core.csproj" />
+    <Project Path="src/AITokenBar.Providers/AITokenBar.Providers.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AITokenBar.Foundation.Tests/AITokenBar.Foundation.Tests.csproj" />

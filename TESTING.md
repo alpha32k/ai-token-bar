@@ -43,7 +43,23 @@ Compared the preview again with UI_DESIGN.md, DECISIONS.md and the Windows lifec
 | WPF and visual checks | 22 local captures. Rechecked the five reference states in both languages and themes. The WPF test also checks two-step Escape, overlay anchor and dismissal, screen reader entry for the collapsed notch, reset-time accessibility and stable layout, About link targets, individual refresh and stale bars, and synthetic consent, updating and retry states. |
 | Self-contained preview launch | win-x64 version 0.1.0-alpha.3 with bundled Windows Desktop 10.0.15 started in the interactive Windows session. The duplicate launch exited with code 0 and one responsive preview process remained open for manual review. |
 
-The re-audit uses temporary settings and synthetic quota data in tests. The local result is experimental compatibility on Windows 10 Pro 22H2. The maintainer's manual GUI approval is required before Phase 3. Physical mouse and keyboard input, tray behavior, mixed DPI, display removal, fullscreen and the official Windows matrix remain separate manual checks.
+The re-audit uses temporary settings and synthetic quota data in tests. The local result is experimental compatibility on Windows 10 Pro 22H2. The maintainer approved the Phase 2 GUI before Phase 3 development. Physical mouse and keyboard input, tray behavior, mixed DPI, display removal, fullscreen and the official Windows matrix remain separate manual checks.
+
+## Phase 3 offline evidence
+
+Verified 2026-12-02 with the isolated .NET SDK 10.0.404 on Windows 10 Pro 22H2 x64 build 19045.6466. This is experimental local Windows compatibility evidence. The official Windows matrix and live quotas remain unverified.
+
+| Check | Recorded result |
+|---|---|
+| `dotnet build AITokenBar.slnx -c Release --no-restore` | Exit 0, 0 warnings, 0 errors. |
+| `dotnet run --project tests/AITokenBar.Foundation.Tests -c Release --no-build` | 66/66 passed. Includes 11 offline contract cases and seven Windows IPC cases with synthetic payloads. |
+| Codex | Authenticode valid (OpenAI OpCo, LLC). Installed CLI reports `0.173.0-alpha.4.1`. App Server help lists stdio, and the schema generation command emitted the account rate-limit response and account-updated notification schemas. Four provider-specific fixture cases passed. No account RPC was sent. |
+| Claude Code | No CLI found on PATH or in the documented native installation location checked. Three provider-specific fixture cases passed. No live callback or quota tested. |
+| Antigravity | CLI discovery found a Google LLC signed executable. Its file metadata did not establish a usable version. Three provider-specific fixture cases passed. No live callback or quota tested. |
+| Shared guards and IPC | Strict payload/UTF-8 validation, known mapped fields, version and size rejection, provider mismatch, two separate local channels, cancellation, receive-time clock and listener reuse after a silent client. |
+| Independent review | Separate Codex, Statusline validation and Windows transport reviews identified schema/type, malformed Unicode, clock, frame and connection-lifecycle issues. These were corrected and exercised by the suite. |
+
+No account data, real provider configuration, or model calls were used. See [provider gates](PROVIDERS.md#phase-3-verification-status) for the outstanding live tests.
 
 ## Automated coverage
 

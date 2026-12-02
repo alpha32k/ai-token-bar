@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Current status: Phase 1 accepted by the maintainer. The Phase 2 re-audit and local automated verification are complete. Phase 3 is gated on the maintainer's explicit manual GUI approval. Do not parallelize work in a way that bypasses dependencies below.
+Current status: Phases 1 and 2 accepted by the maintainer. Phase 3 is in progress. Offline quota validation and Windows IPC checks have passed locally, and live provider acceptance remains open. Do not parallelize work in a way that bypasses dependencies below.
 
 | Phase | Work after authorization | Exit gate |
 |---|---|---|
@@ -81,6 +81,12 @@ Phase 1 passed its exit gate. The Release build had 0 warnings and 0 errors, all
 - **D61, D73–75, D83–84, D91, P0-2, P0-6.** Review both the presentation and Windows lifecycle independently. Run the Release build, automated suite and local interaction checks before opening the normal application for maintainer review. Provider integrations, verified provider artwork, installer-controlled Windows registration and signed updates retain their documented gates.
 
 The initial Phase 2 build passed 43 automated cases. The re-audit fixed overlay capture and focus, persisted the monitor and dragged position together, protected accepted edits at application exit, and corrected unsupported quota and refresh states. The updated preview passed 48 automated cases. See [the re-audit evidence](TESTING.md#phase-2-re-audit-evidence) for the experimental Windows result and remaining manual checks.
+
+## Phase 3 implementation status
+
+- The Windows proof verified the installed Codex executable's signature, stdio support and generated quota response schema. The supported authentication path for this new application and safe account invalidation remain open. Live polling requires that proof under D61 and D79.
+- Each provider has an offline parser for the documented quota fields and separate fixture tests. The local Statusline transport has automated synthetic IPC tests. Deployment of a callback, consented configuration, session/account isolation, freshness calibration and live acceptance remain open under D80–88.
+- Production exposes the disconnected state until the applicable integration gates pass. Review the [provider verification status](PROVIDERS.md#phase-3-verification-status) and [Phase 3 test evidence](TESTING.md#phase-3-offline-evidence).
 
 ## Scope guard
 
