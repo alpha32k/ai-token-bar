@@ -45,8 +45,16 @@ public partial class App : Application
         window.ExitRequested += RequestExit;
         tray = new TrayMenu(model.Strings, model.Settings.NotchHidden);
         tray.ExitRequested += RequestExit;
-        tray.SettingsRequested += (_, _) => Dispatcher.BeginInvoke(window.ShowSettingsFromTray);
-        tray.ToggleHiddenRequested += async (_, _) => await window.ToggleHiddenAsync();
+        tray.SettingsRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (!exiting)
+                window.ShowSettingsFromTray();
+        });
+        tray.ToggleHiddenRequested += async (_, _) =>
+        {
+            if (!exiting)
+                await window.ToggleHiddenAsync();
+        };
         model.PropertyChanged += (_, _) => tray.Update(model.Strings, model.Settings.NotchHidden);
         instance.RevealRequested += (_, _) => Dispatcher.BeginInvoke(RevealWindow);
         window.ShowInitialState();
@@ -64,7 +72,7 @@ public partial class App : Application
             return;
         exiting = true;
         if (model is not null)
-            await model.FlushAsync();
+            await model.PrepareToExitAsync();
         window?.CloseForExit();
         Shutdown();
     }

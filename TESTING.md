@@ -32,6 +32,19 @@ The visual cases use temporary settings and test-only samples. Setting `AITOKENB
 
 Provider marks remain gated by verified usage permissions. Live provider, Windows startup registration and update operations are exercised in their implementation phases.
 
+## Phase 2 re-audit evidence
+
+Compared the preview again with UI_DESIGN.md, DECISIONS.md and the Windows lifecycle and privacy requirements on 2026-12-02. Independent reviews covered window input, lifecycle, and presentation. A focused follow-up review found and the implementation removed a race that could reopen settings during layout after an outside dismissal. The tests caught a WPF language conversion error and a crash when the update spinner was removed.
+
+| Check | Recorded result |
+|---|---|
+| `dotnet build AITokenBar.slnx -c Release --no-incremental --no-restore` | Exit 0 with 0 warnings and 0 errors under SDK 10.0.404. |
+| `dotnet run --project tests/AITokenBar.Foundation.Tests -c Release --no-build` | 48/48 passed on the local Windows 10 Pro 22H2 x64 host. Test cases include monitor and position persistence, settings save completion at app exit, unavailable and unknown quotas, supported refresh actions, and remembered expansion through temporary unavailability. |
+| WPF and visual checks | 22 local captures. Rechecked the five reference states in both languages and themes. The WPF test also checks two-step Escape, overlay anchor and dismissal, screen reader entry for the collapsed notch, reset-time accessibility and stable layout, About link targets, individual refresh and stale bars, and synthetic consent, updating and retry states. |
+| Self-contained preview launch | win-x64 version 0.1.0-alpha.3 with bundled Windows Desktop 10.0.15 started in the interactive Windows session. The duplicate launch exited with code 0 and one responsive preview process remained open for manual review. |
+
+The re-audit uses temporary settings and synthetic quota data in tests. The local result is experimental compatibility on Windows 10 Pro 22H2. The maintainer's manual GUI approval is required before Phase 3. Physical mouse and keyboard input, tray behavior, mixed DPI, display removal, fullscreen and the official Windows matrix remain separate manual checks.
+
 ## Automated coverage
 
 | Area | Required cases |

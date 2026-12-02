@@ -75,7 +75,6 @@
   <data name="License" xml:space="preserve"><value>Lisans</value></data>
   <data name="Repository" xml:space="preserve"><value>Depo</value></data>
   <data name="Issues" xml:space="preserve"><value>Sorun bildirimi</value></data>
-  <data name="RepositoryUnavailable" xml:space="preserve"><value>Depo bağlantıları resmî depo doğrulandıktan sonra kullanılabilir.</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>Güncellemeleri denetle</value></data>
   <data name="UpdatesUnavailable" xml:space="preserve"><value>Bu derlemede güncelleme denetimi kullanılamıyor.</value></data>
   <data name="UpdateConfirmation" xml:space="preserve"><value>AI Token Bar güncellensin mi?</value></data>
@@ -85,4 +84,6 @@
   <data name="ConfirmUpdate" xml:space="preserve"><value>Güncelle</value></data>
   <data name="Retry" xml:space="preserve"><value>Tekrar dene</value></data>
   <data name="SettingsUnavailable" xml:space="preserve"><value>Ayarlar yüklenemedi veya kaydedilemedi.</value></data>
+  <data name="ProviderAction" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="LinkUnavailable" xml:space="preserve"><value>Bağlantı açılamadı.</value></data>
 </root>

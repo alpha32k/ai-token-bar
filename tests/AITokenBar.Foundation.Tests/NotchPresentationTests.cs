@@ -1,8 +1,13 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
+using ShapePath = System.Windows.Shapes.Path;
 using System.Windows.Threading;
 using AITokenBar.App.ViewModels;
 using AITokenBar.App.Views;
@@ -64,7 +69,8 @@ internal static class NotchPresentationTests
             Language = AppLanguage.Turkish, QuotaDisplay = QuotaDisplay.Used, ResetTimeDisplay = ResetTimeDisplay.Always
         });
         Assert.Equal("5 saatlik kota · Kullanılan", card.Rows[0].Label);
-        Assert.Equal("22%", card.Rows[0].Percent);
+        Assert.Equal("%22", card.Rows[0].Percent);
+        Assert.Equal("%10", model.ThresholdChoices.Single(choice => Equals(choice.Value, 10)).Label);
         Assert.Equal<double?>(22.0, card.Rows[0].Fill);
         Assert.True(card.Rows[0].ResetTooltip is null && card.Rows[0].Reset is not null);
         await model.ApplyAsync(model.Settings with { ResetTimeDisplay = ResetTimeDisplay.Hidden });
@@ -142,7 +148,7 @@ internal static class NotchPresentationTests
     private static async Task CheckReferenceStatesAsync()
     {
         using var paths = new TemporarySettings();
-        using var model = await CreateModelAsync(paths);
+        using var model = await CreateModelAsync(paths, refresh: static _ => { }, connection: static (_, _) => { });
         await model.ApplyAsync(model.Settings with { NotchHidden = true, AnimationEnabled = false });
         var window = new NotchWindow(model);
         var windowClosed = false;
@@ -158,6 +164,8 @@ internal static class NotchPresentationTests
             var overlay = Find<Popup>(window, "SettingsOverlay");
             var settings = Find<SettingsPanel>(window, "SettingsView");
             Assert.True(grip.IsVisible && !content.IsVisible && !overlay.IsOpen);
+            Assert.True(UIElementAutomationPeer.CreatePeerForElement(grip)?.GetPattern(PatternInterface.Invoke) is not null);
+            Assert.True(!overlay.StaysOpen);
             Assert.Equal(120.0, window.Width);
             Assert.Equal(24.0, window.Height);
 
@@ -185,6 +193,8 @@ internal static class NotchPresentationTests
                     window.ShowSettingsFromTray();
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                     Assert.True(overlay.IsOpen && settings.IsVisible && content.IsVisible);
+                    Assert.Equal(model.Strings.Culture.IetfLanguageTag, window.Language.IetfLanguageTag);
+                    Assert.Equal(window.Language.IetfLanguageTag, settings.Language.IetfLanguageTag);
                     Assert.Equal(360.0, window.Width);
                     Assert.Equal(panelHeight, window.Height);
                     VisualEvidence.Capture(prefix + "-settings", surface, settings);
@@ -206,7 +216,8 @@ internal static class NotchPresentationTests
                     Assert.True(themePopup.IsOpen);
                     VisualEvidence.Capture(prefix + "-theme-dropdown", surface, settings, (FrameworkElement)themePopup.Child);
                     Assert.Equal(panelHeight, window.Height);
-                    settings.CloseDropdown();
+                    Assert.True(SendEscape(settings));
+                    Assert.True(overlay.IsOpen && !themePicker.IsDropDownOpen);
                     refresh.SelectedValue = 10;
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                     await model.FlushAsync();
@@ -224,8 +235,7 @@ internal static class NotchPresentationTests
                     Assert.True(overlay.IsOpen && Math.Abs(ownerShift) > 4 && Math.Abs(ownerShift - settingsShift) <= 3);
                     await model.ApplyAsync(model.Settings with { NotchHorizontalPosition = 0.5 });
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    var gear = Find<Button>(window, "SettingsButton");
-                    gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, gear));
+                    Assert.True(SendEscape(settings));
                     Assert.True(!overlay.IsOpen && content.IsVisible);
                     await window.ToggleHiddenAsync();
                     // Pin remains a session preference even while the notch is hidden.
@@ -245,14 +255,62 @@ internal static class NotchPresentationTests
             }
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Equal(8, Descendants<ProgressBar>(content).Count(bar => bar.IsVisible));
-            Assert.True(window.Height < 570);
+            var expectedHeight = window.Height;
+            if (expectedHeight >= 600)
+                throw new InvalidOperationException($"Expanded reference height was {expectedHeight} DIPs.");
+            foreach (var resetDisplay in new[] { ResetTimeDisplay.Always, ResetTimeDisplay.Hidden, ResetTimeDisplay.Hover })
+            {
+                await model.ApplyAsync(model.Settings with { ResetTimeDisplay = resetDisplay });
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal(expectedHeight, window.Height);
+            }
+            Assert.True(Descendants<ProgressBar>(content).Any(bar => bar.IsVisible
+                && !string.IsNullOrEmpty(AutomationProperties.GetHelpText(bar))));
             VisualEvidence.Capture("turkish-dark-synthetic-quotas", surface);
+
+            var codex = model.Providers[0];
+            var refreshState = codex.State.BeginRefresh();
+            model.PresentProvider(refreshState);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var spinner = Application.Current.FindResource("Spinner");
+            Assert.Equal(1, Descendants<ShapePath>(content).Count(path => path.IsVisible && ReferenceEquals(path.Style, spinner)));
+            Assert.True(!codex.CanRefresh && model.Providers[1].CanRefresh);
+            model.PresentProvider(refreshState.FailRefresh(refreshState.RefreshSequence));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(Descendants<ProgressBar>(content).Where(bar => bar.IsVisible).Any(bar =>
+                bar.Template.FindName("PART_Indicator", bar) is Border { Opacity: 0.48 }));
+            Assert.True(codex.IsStale && codex.LastSuccessful is not null);
+
+            window.ShowSettingsFromTray();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Find<Expander>(settings, "AboutExpander").IsExpanded = true;
+            var repository = settings.FindName("RepositoryLink") as Hyperlink;
+            var issues = settings.FindName("IssuesLink") as Hyperlink;
+            Assert.Equal(model.RepositoryUrl, repository?.NavigateUri);
+            Assert.Equal(model.IssuesUrl, issues?.NavigateUri);
+            overlay.IsOpen = false;
+            window.ShowInitialState();
+            Assert.True(!overlay.IsOpen);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(!overlay.IsOpen && content.IsVisible);
 
             model.SetUpdateState(UpdateVisualState.Available);
             model.OpenUpdateConfirmation();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.True(Descendants<Button>(content).Any(button => button.IsVisible && Equals(button.Content, "Güncelle")));
             VisualEvidence.Capture("turkish-dark-update-consent", surface);
+            model.SetUpdateState(UpdateVisualState.Updating);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(Descendants<TextBlock>(content).Any(text => text.IsVisible && text.Text == model.Strings["Updating"]));
+            model.SetUpdateState(UpdateVisualState.Failed);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(Descendants<Button>(content).Any(button => button.IsVisible && Equals(button.Content, model.Strings["Retry"])));
+            model.PresentProvider(model.Providers[1].State.SetAvailability(ProviderAvailability.ConsentRequired));
+            model.RequestConnection(model.Providers[1]);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(model.ConsentProvider == model.Providers[1]);
+            Assert.True(Descendants<TextBlock>(content).Any(text => text.IsVisible && text.Text == model.ConsentTitle));
+            model.FinishConnectionConsent(false);
 
             var closeCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             window.ExitRequested += (_, _) => window.CloseForExit();
@@ -303,10 +361,20 @@ internal static class NotchPresentationTests
         return new(provider, Observation, windows);
     }
 
-    private static async Task<NotchViewModel> CreateModelAsync(TemporarySettings paths)
+    private static bool SendEscape(SettingsPanel settings)
+    {
+        var source = PresentationSource.FromVisual(settings)
+            ?? throw new InvalidOperationException("Settings has no WPF presentation source.");
+        var escape = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        settings.RaiseEvent(escape);
+        return escape.Handled;
+    }
+
+    private static async Task<NotchViewModel> CreateModelAsync(TemporarySettings paths,
+        Action<ProviderId?>? refresh = null, Action<ProviderId, bool>? connection = null)
     {
         var foundation = new FoundationViewModel(paths.Open(), CultureInfo.GetCultureInfo("en-US"));
         await foundation.InitializeAsync();
-        return new NotchViewModel(foundation);
+        return new NotchViewModel(foundation, refresh: refresh, connection: connection);
     }
 }

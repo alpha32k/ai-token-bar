@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AITokenBar.App.Views"
         xmlns:models="clr-namespace:AITokenBar.App.ViewModels"
-        Title="{Binding Strings[Title]}" Width="120" Height="24"
+        Title="{Binding Strings[Title]}" Language="{Binding Strings.Language}" Width="120" Height="24"
         WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource TextBrush}"
@@ -16,11 +16,22 @@
   <Border BorderThickness="1,0,1,1" BorderBrush="{DynamicResource EdgeBrush}" CornerRadius="0,0,14,14"
           Background="{DynamicResource ShellBrush}">
     <Grid ClipToBounds="True">
-      <Grid x:Name="NotchGrip" Background="Transparent" Focusable="True" Cursor="SizeWE"
-            AutomationProperties.Name="{Binding Strings[DragNotch]}" PreviewMouseLeftButtonDown="ArmDrag">
-        <Border Width="33" Height="3" CornerRadius="1.5" Background="{DynamicResource SubtleTextBrush}"
-                HorizontalAlignment="Center" VerticalAlignment="Center" />
-      </Grid>
+      <Button x:Name="NotchGrip" Background="Transparent" Cursor="SizeWE" Click="OpenGrip"
+              AutomationProperties.Name="{Binding Strings[DragNotch]}" PreviewMouseLeftButtonDown="ArmDrag">
+        <Button.Template>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent">
+              <Border x:Name="GripLine" Width="33" Height="3" CornerRadius="1.5"
+                      Background="{DynamicResource SubtleTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="GripLine" Property="Background" Value="{DynamicResource AccentBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Button.Template>
+      </Button>
       <DockPanel x:Name="PanelContent" Width="358" HorizontalAlignment="Center" VerticalAlignment="Top"
                  Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
         <Grid DockPanel.Dock="Top" Margin="13,6,10,5">
@@ -114,14 +125,26 @@
                       </Grid>
                       <TextBlock Text="{Binding StatusText}" Style="{StaticResource OptionalText}" TextWrapping="Wrap"
                                  Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" Margin="20,0,5,5" />
-                      <StackPanel Margin="20,2,9,3" Visibility="{Binding IsExpanded, Converter={StaticResource BooleanVisibility}}">
+                      <StackPanel Margin="20,1,9,1" Visibility="{Binding IsExpanded, Converter={StaticResource BooleanVisibility}}">
+                        <TextBlock Text="{Binding UnavailableValue}" Foreground="{DynamicResource SubtleTextBrush}"
+                                   Visibility="{Binding ShowsUnavailableValue, Converter={StaticResource BooleanVisibility}}" />
                         <ItemsControl ItemsSource="{Binding Rows}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                              <StackPanel Margin="0,1,0,7" ToolTip="{Binding ResetTooltip}">
+                              <StackPanel Margin="0,0,0,2" ToolTip="{Binding ResetTooltip}" ToolTipService.ShowsToolTipOnKeyboardFocus="True">
+                                <StackPanel.Style>
+                                  <Style TargetType="StackPanel">
+                                    <Setter Property="Focusable" Value="True" />
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding ResetTooltip}" Value="{x:Null}">
+                                        <Setter Property="Focusable" Value="False" />
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </StackPanel.Style>
                                 <TextBlock Text="{Binding GroupLabel}" Style="{StaticResource OptionalText}"
-                                           Foreground="{DynamicResource SubtleTextBrush}" FontWeight="SemiBold" Margin="0,3,0,3" />
-                                <DockPanel Margin="0,0,0,4">
+                                           Foreground="{DynamicResource SubtleTextBrush}" FontWeight="SemiBold" Margin="0,1,0,2" />
+                                <DockPanel Margin="0,0,0,2">
                                   <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" Margin="8,0,0,0" />
                                   <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
@@ -129,10 +152,10 @@
                                   <Border Height="5" Background="{DynamicResource TrackBrush}" CornerRadius="2.5" />
                                   <ProgressBar Value="{Binding Fill, Mode=OneWay, TargetNullValue=0}" Style="{StaticResource QuotaBar}"
                                                Visibility="{Binding HasQuota, Converter={StaticResource BooleanVisibility}}"
-                                               AutomationProperties.Name="{Binding Label}" />
+                                               AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding ResetTooltip}" />
                                 </Grid>
-                                <TextBlock Text="{Binding Reset}" Style="{StaticResource OptionalText}"
-                                           Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding Reset}" MinHeight="14"
+                                           Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
                               </StackPanel>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
@@ -181,16 +204,8 @@
                   <Button Content="{Binding Strings[Cancel]}" Click="CancelUpdate" Style="{StaticResource UtilityButton}" Margin="0,0,6,0" />
                   <Button Content="{Binding Strings[ConfirmUpdate]}" Click="ConfirmUpdate" Style="{StaticResource UtilityButton}" />
                 </StackPanel>
-                <Path Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Margin="0,6,0,0">
-                  <Path.Style>
-                    <Style TargetType="Path" BasedOn="{StaticResource Spinner}">
-                      <Setter Property="Visibility" Value="Collapsed" />
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding UpdateState}" Value="{x:Static models:UpdateVisualState.Updating}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Path.Style>
-                </Path>
+                <Path Style="{StaticResource Spinner}" Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                      Visibility="{Binding IsUpdating, Converter={StaticResource BooleanVisibility}}" />
                 <Button Content="{Binding Strings[Retry]}" Click="OpenUpdate" HorizontalAlignment="Right" Margin="0,6,0,0">
                   <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource UtilityButton}">
@@ -221,7 +236,7 @@
         </ScrollViewer>
       </DockPanel>
       <Popup x:Name="SettingsOverlay" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Custom"
-             AllowsTransparency="True" PopupAnimation="None" StaysOpen="True">
+             AllowsTransparency="True" PopupAnimation="None" StaysOpen="False" Closed="SettingsOverlayClosed">
         <local:SettingsPanel x:Name="SettingsView" DataContext="{Binding PlacementTarget.DataContext, ElementName=SettingsOverlay}" />
       </Popup>
     </Grid>

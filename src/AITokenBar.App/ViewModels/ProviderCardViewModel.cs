@@ -14,12 +14,15 @@ public sealed record QuotaRowViewModel(string Label, string Percent, double? Fil
 public sealed class ProviderCardViewModel : INotifyPropertyChanged
 {
     private AppStrings strings;
+    private readonly bool refreshAvailable;
     private bool isExpanded;
+    private DateTimeOffset? visibleObservation;
 
-    public ProviderCardViewModel(ProviderId id, AppStrings strings)
+    public ProviderCardViewModel(ProviderId id, AppStrings strings, bool refreshAvailable)
     {
         State = new ProviderState(id);
         this.strings = strings;
+        this.refreshAvailable = refreshAvailable;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -29,13 +32,16 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
     public string Name => strings[Id.ToString()];
     public bool IsRefreshing => State.IsRefreshing;
     public bool CanExpand => State.Status is ProviderStatus.Waiting or ProviderStatus.Fresh or ProviderStatus.Stale or ProviderStatus.Error;
-    public bool CanRefresh => CanExpand && !IsRefreshing;
+    public bool CanRefresh => refreshAvailable && CanExpand && !IsRefreshing;
     public string RefreshAction => string.Format(strings.Culture, strings["ProviderRefresh"], Name);
     public string SectionAction => string.Format(strings.Culture, strings[IsExpanded ? "CollapseProvider" : "ExpandProvider"], Name);
     public bool IsStale => State.Status == ProviderStatus.Stale;
     public string ConnectionCaption => State.Status is ProviderStatus.Unconnected or ProviderStatus.ConsentRequired
         ? strings["Connect"] : strings["Disconnect"];
     public bool AllowsStatusline => Id != ProviderId.Codex && State.Status != ProviderStatus.Unsupported;
+    public string ConnectionAction => string.Format(strings.Culture, strings["ProviderAction"], Name, ConnectionCaption);
+    public string UnavailableValue => strings["UnavailableValue"];
+    public bool ShowsUnavailableValue => CanExpand && Rows.Count == 0;
     public bool IsExpanded
     {
         get => isExpanded;
@@ -55,13 +61,15 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
         ProviderStatus.ConsentRequired => strings["ConsentRequired"],
         ProviderStatus.Unsupported => strings["ProviderUnsupported"],
         ProviderStatus.Waiting => strings["Waiting"],
-        ProviderStatus.Stale => strings["Stale"],
+        ProviderStatus.Stale when visibleObservation is not null => strings["Stale"],
+        ProviderStatus.Stale => strings["QuotaUnavailable"],
         ProviderStatus.Error => strings["QuotaUnavailable"],
+        ProviderStatus.Fresh when visibleObservation is null => strings["QuotaUnavailable"],
         _ => null
     };
 
-    public string? LastSuccessful => State.LastGood is { } snapshot
-        ? string.Format(strings.Culture, strings["LastSuccessful"], snapshot.ObservedAtUtc.ToLocalTime().ToString("g", strings.Culture))
+    public string? LastSuccessful => visibleObservation is { } observation
+        ? string.Format(strings.Culture, strings["LastSuccessful"], observation.ToLocalTime().ToString("g", strings.Culture))
         : null;
 
     public IReadOnlyList<QuotaRowViewModel> Rows { get; private set; } = [];
@@ -71,11 +79,19 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
         State = state;
         strings = localized;
 
-        var windows = state.LastGood?.Windows;
-        if (windows is null && state.Status is ProviderStatus.Waiting or ProviderStatus.Error && Id != ProviderId.Antigravity)
-            Rows = [CreateRow("QuotaFiveHour", null, settings), CreateRow("QuotaWeekly", null, settings)];
+        var supported = state.LastGood?.Windows.Where(window => WindowOrder(window.DisplayKey) >= 0).ToArray() ?? [];
+        visibleObservation = supported.Any(window => window.RemainingPercent is not null || window.ResetAtUtc is not null)
+            ? state.LastGood?.ObservedAtUtc : null;
+        if (!CanExpand)
+            Rows = [];
+        else if (Id != ProviderId.Antigravity)
+            Rows =
+            [
+                CreateRow("QuotaFiveHour", supported.FirstOrDefault(window => window.DisplayKey == "QuotaFiveHour"), settings),
+                CreateRow("QuotaWeekly", supported.FirstOrDefault(window => window.DisplayKey == "QuotaWeekly"), settings)
+            ];
         else
-            Rows = windows is { } observed ? CreateRows(observed, settings) : [];
+            Rows = CreateRows(supported, settings);
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
@@ -83,8 +99,7 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
     private IReadOnlyList<QuotaRowViewModel> CreateRows(IEnumerable<QuotaWindow> windows, AppSettings settings)
     {
         var groups = new HashSet<string>(StringComparer.Ordinal);
-        return windows.Where(window => WindowOrder(window.DisplayKey) >= 0)
-            .OrderBy(window => WindowOrder(window.DisplayKey))
+        return windows.OrderBy(window => WindowOrder(window.DisplayKey))
             .Select(window =>
             {
                 var group = window.DisplayKey switch
@@ -112,7 +127,7 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
     private QuotaRowViewModel CreateRow(string key, QuotaWindow? window, AppSettings settings, string? groupLabel = null)
     {
         var value = settings.QuotaDisplay == QuotaDisplay.Remaining ? window?.RemainingPercent : window?.UsedPercent;
-        var percent = value is { } number ? (number / 100).ToString("0.#%", strings.Culture) : strings["UnavailableValue"];
+        var percent = value is { } number ? FormatPercentage(number) : UnavailableValue;
         var reset = window?.ResetAtUtc is { } time && settings.ResetTimeDisplay != ResetTimeDisplay.Hidden
             ? string.Format(strings.Culture, strings["ResetAt"], time.ToLocalTime().ToString("g", strings.Culture))
             : null;
@@ -128,5 +143,11 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
         return new(label, percent, value,
             settings.ResetTimeDisplay == ResetTimeDisplay.Always ? reset : null,
             settings.ResetTimeDisplay == ResetTimeDisplay.Hover ? reset : null, groupLabel, colorKey, IsStale);
+    }
+
+    private string FormatPercentage(double number)
+    {
+        var rounded = Math.Round(number, 1, MidpointRounding.AwayFromZero);
+        return (rounded / 100).ToString(rounded % 1 == 0 ? "P0" : "P1", strings.Culture);
     }
 }

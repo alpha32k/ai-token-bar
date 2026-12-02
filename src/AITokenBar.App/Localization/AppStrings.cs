@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Windows.Markup;
 using AITokenBar.Core.Settings;
 
 namespace AITokenBar.App.Localization;
@@ -19,9 +20,11 @@ public sealed class AppStrings
             _ => throw new ArgumentOutOfRangeException(nameof(language))
         };
         Culture = CultureInfo.GetCultureInfo(cultureName);
+        Language = XmlLanguage.GetLanguage(Culture.IetfLanguageTag);
     }
 
     public CultureInfo Culture { get; }
+    public XmlLanguage Language { get; }
     public string Title => Get(nameof(Title));
     public string NotConnected => Get(nameof(NotConnected));
     public string this[string key] => Get(key);

@@ -8,7 +8,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>AITokenBar</AssemblyName>
     <NeutralLanguage>en</NeutralLanguage>
-    <Version>0.1.0-alpha.2</Version>
+    <Version>0.1.0-alpha.3</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

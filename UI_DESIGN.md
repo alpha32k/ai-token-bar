@@ -32,6 +32,8 @@ Notch: blank except drag handle; no logo, label or percentage in closed state. T
 
 Five reference states to visually verify: notch closed; expanded panel; settings open; settings + refresh dropdown; settings + theme dropdown. Additional approved states: pinned panel, disconnected provider, active refresh, stale data, connection consent, About, update available, confirmation, updating, failure/retry. Keep all existing controls and geometry stable when unrelated states change. Confirmations are compact UI, exact placement to be approved if visual ambiguity remains; do not transform settings into a modal.
 
+Opening settings moves keyboard focus into the popover. Escape dismisses the current dropdown first. A second Escape closes settings and restores focus to the gear when the notch remains visible. In hover reset mode, the reset time is also available through keyboard focus and accessibility help text.
+
 ## Header and provider rows
 
 Header order: title at left, right-aligned pin, application update icon, global quota refresh, settings gear. Update icon gray normally, blue (#3B82F6 reference) when a verified eligible newer release is detected; click available update opens "Update AI Token Bar?" with Cancel and Update. No update executes without consent. Update uses loading animation only, not progress percentage/bytes. Failure warning with Retry; retain previous working version. Global refresh is distinct from update check. Each provider row: provider logo and name at left, individual refresh icon immediately left of chevron at right. Expanded chevron down; collapsed right. Spinner replaces that provider's refresh icon only during actual operation, never replaces quota bars. Stable alignment for every section.

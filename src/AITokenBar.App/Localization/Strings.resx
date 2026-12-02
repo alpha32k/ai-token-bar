@@ -75,7 +75,6 @@
   <data name="License" xml:space="preserve"><value>License</value></data>
   <data name="Repository" xml:space="preserve"><value>Repository</value></data>
   <data name="Issues" xml:space="preserve"><value>Issues</value></data>
-  <data name="RepositoryUnavailable" xml:space="preserve"><value>Repository links become available after the official repository is verified.</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="UpdatesUnavailable" xml:space="preserve"><value>Update checking is unavailable in this build.</value></data>
   <data name="UpdateConfirmation" xml:space="preserve"><value>Update AI Token Bar?</value></data>
@@ -85,4 +84,6 @@
   <data name="ConfirmUpdate" xml:space="preserve"><value>Update</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="SettingsUnavailable" xml:space="preserve"><value>Settings could not be saved or loaded.</value></data>
+  <data name="ProviderAction" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="LinkUnavailable" xml:space="preserve"><value>The link could not be opened.</value></data>
 </root>

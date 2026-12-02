@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using AITokenBar.App.ViewModels;
 using AITokenBar.Core.Settings;
@@ -150,7 +152,7 @@ public partial class SettingsPanel : UserControl
     private async void ResetPosition(object sender, RoutedEventArgs e)
     {
         if (DataContext is NotchViewModel model)
-            await model.ApplyAsync(model.Settings with { NotchHorizontalPosition = 0.5 });
+            await model.SaveNotchPositionAsync(0.5, model.EffectiveMonitorId);
     }
 
     private void ConnectionClick(object sender, RoutedEventArgs e)
@@ -164,5 +166,23 @@ public partial class SettingsPanel : UserControl
     }
 
     private void CheckUpdates(object sender, RoutedEventArgs e) => (DataContext as NotchViewModel)?.RequestUpdateCheck();
+
+    private void OpenAboutLink(object sender, RequestNavigateEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not NotchViewModel model || (e.Uri != model.RepositoryUrl && e.Uri != model.IssuesUrl))
+            return;
+
+        try
+        {
+            using var browser = Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            AboutLinkError.Visibility = Visibility.Collapsed;
+        }
+        catch (Win32Exception)
+        {
+            AboutLinkError.Visibility = Visibility.Visible;
+        }
+    }
+
     private void ExitClick(object sender, RoutedEventArgs e) => ExitRequested?.Invoke(this, EventArgs.Empty);
 }

@@ -37,6 +37,7 @@ public partial class NotchWindow : Window
     private bool allowClose;
     private bool layoutQueued;
     private bool popupMoveQueued;
+    private bool reanchoringPopup;
     private bool keyboardNavigation;
 
     public NotchWindow(NotchViewModel model)
@@ -50,6 +51,7 @@ public partial class NotchWindow : Window
         SettingsView.ExitRequested += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
         SettingsView.ConnectionRequested += (_, _) => CloseSettings();
         SettingsView.OutsideDropdownPressed += OutsideDropdownPressed;
+        SettingsView.PreviewKeyDown += MainKeyDown;
         hoverTimer = new DispatcherTimer(DispatcherPriority.Input, Dispatcher);
         hoverTimer.Tick += FinishHover;
         interaction.SetHidden(model.Settings.NotchHidden);
@@ -63,13 +65,7 @@ public partial class NotchWindow : Window
 
     public void ShowInitialState() => ApplyInteraction(animate: false);
 
-    public void ShowSettingsFromTray()
-    {
-        interaction.OpenSettings();
-        ApplyInteraction(animate: false);
-        Activate();
-        Dispatcher.BeginInvoke(SettingsView.FocusFirstControl, DispatcherPriority.Input);
-    }
+    public void ShowSettingsFromTray() => OpenSettings();
 
     public Task ToggleHiddenAsync() => model.ApplyAsync(model.Settings with { NotchHidden = !interaction.IsHidden });
 
@@ -255,8 +251,6 @@ public partial class NotchWindow : Window
             Show();
 
         PositionWindow();
-        if (interaction.IsSettingsOpen)
-            SettingsOverlay.IsOpen = true;
         QueueHover();
     }
 
@@ -308,14 +302,27 @@ public partial class NotchWindow : Window
         if (!interaction.IsSettingsOpen || !SettingsOverlay.IsOpen || allowClose)
             return;
 
-        var focused = Keyboard.FocusedElement as UIElement;
-        var restoreFocus = SettingsView.IsKeyboardFocusWithin;
         SettingsView.CloseDropdown();
+        var focused = SettingsView.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
         // WPF does not move an open popup when its placement target's window moves.
-        SettingsOverlay.IsOpen = false;
-        SettingsOverlay.IsOpen = true;
-        if (restoreFocus && focused is not null)
-            Dispatcher.BeginInvoke(() => focused.Focus(), DispatcherPriority.Input);
+        reanchoringPopup = true;
+        try
+        {
+            SettingsOverlay.IsOpen = false;
+            SettingsOverlay.IsOpen = true;
+        }
+        finally
+        {
+            reanchoringPopup = false;
+        }
+        if (focused is not null)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (SettingsOverlay.IsOpen && !allowClose)
+                    Keyboard.Focus(focused);
+            }, DispatcherPriority.Input);
+        }
     }
 
     private static CustomPopupPlacement[] PlaceSettings(Size popupSize, Size targetSize, Point offset) =>
@@ -341,7 +348,7 @@ public partial class NotchWindow : Window
 
     private void OutsideDropdownPressed(object? sender, MouseButtonEventArgs e)
     {
-        if (!interaction.IsSettingsOpen || !SettingsView.IsVisible)
+        if (!interaction.IsSettingsOpen || !SettingsView.IsVisible || PresentationSource.FromVisual(SettingsView) is null)
             return;
 
         var cursor = Forms.Cursor.Position;
@@ -361,16 +368,18 @@ public partial class NotchWindow : Window
             if (SettingsView.IsDropdownOpen)
                 SettingsView.CloseDropdown();
             else
-                CloseSettings();
+                CloseSettings(restoreKeyboardFocus: true);
             e.Handled = true;
         }
-        else if (!interaction.IsExpanded && e.Key is Key.Enter or Key.Space)
-        {
-            interaction.OpenPanel();
-            ApplyInteraction(animate: true);
-            PinButton.Focus();
-            e.Handled = true;
-        }
+        QueueHover();
+    }
+
+    private void OpenGrip(object sender, RoutedEventArgs e)
+    {
+        keyboardNavigation = true;
+        interaction.OpenPanel();
+        ApplyInteraction(animate: true);
+        PinButton.Focus();
         QueueHover();
     }
 
@@ -388,18 +397,43 @@ public partial class NotchWindow : Window
             return;
         }
 
+        OpenSettings();
+    }
+
+    private void OpenSettings()
+    {
         interaction.OpenSettings();
         ApplyInteraction(animate: false);
         if (!IsActive)
             Activate();
-        if (!SettingsButton.IsMouseOver)
-            SettingsView.FocusFirstControl();
+        SettingsOverlay.IsOpen = true;
+        QueueSettingsFocus();
     }
 
-    private void CloseSettings()
+    private void QueueSettingsFocus() => Dispatcher.BeginInvoke(() =>
+    {
+        if (SettingsOverlay.IsOpen && !allowClose)
+            SettingsView.FocusFirstControl();
+    }, DispatcherPriority.Input);
+
+    private void SettingsOverlayClosed(object? sender, EventArgs e)
+    {
+        if (interaction.IsSettingsOpen && !SettingsOverlay.IsOpen && !reanchoringPopup && !allowClose)
+            CloseSettings();
+    }
+
+    private void CloseSettings(bool restoreKeyboardFocus = false)
     {
         interaction.CloseSettings();
         ApplyInteraction(animate: false);
+        if (restoreKeyboardFocus && interaction.IsVisible)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!SettingsOverlay.IsOpen && IsVisible)
+                    SettingsButton.Focus();
+            }, DispatcherPriority.Input);
+        }
     }
 
     private void ArmDrag(object sender, MouseButtonEventArgs e)
@@ -446,13 +480,16 @@ public partial class NotchWindow : Window
             interaction.EndDrag();
             var position = dragPosition;
             dragPosition = null;
-            var save = position is { } value ? model.ApplyAsync(model.Settings with { NotchHorizontalPosition = value }) : Task.CompletedTask;
+            var save = position is { } value ? model.SaveNotchPositionAsync(value, display.Id) : Task.CompletedTask;
             ApplyInteraction(animate: false);
             await save;
         }
         else
         {
-            QueueHover();
+            if (!interaction.IsExpanded && IsMouseOver)
+                OpenGrip(this, e);
+            else
+                QueueHover();
         }
         e.Handled = true;
     }
