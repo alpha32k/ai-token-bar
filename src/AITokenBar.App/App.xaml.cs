@@ -4,6 +4,7 @@ using System.Windows;
 using AITokenBar.App.ViewModels;
 using AITokenBar.App.Views;
 using AITokenBar.App.Windows;
+using AITokenBar.Core.Runtime;
 using AITokenBar.Core.Settings;
 
 namespace AITokenBar.App;
@@ -36,7 +37,8 @@ public partial class App : Application
         }
 
         var directory = Path.Combine(profileDirectory, "AITokenBar");
-        var foundation = new FoundationViewModel(new SettingsStore(directory), CultureInfo.CurrentUICulture);
+        var foundation = new FoundationViewModel(new SettingsStore(directory), CultureInfo.CurrentUICulture,
+            new LocalErrorLog(Path.Combine(directory, "logs")));
         await foundation.InitializeAsync();
 
         model = new NotchViewModel(foundation);

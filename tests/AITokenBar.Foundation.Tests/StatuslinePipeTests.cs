@@ -17,6 +17,7 @@ internal static class StatuslinePipeTests
         (nameof(PipeObservesAtReceiptAndReusesListener), PipeObservesAtReceiptAndReusesListener),
         (nameof(PipeReleasesSilentClient), PipeReleasesSilentClient),
         (nameof(PipeKeepsChannelsSeparate), PipeKeepsChannelsSeparate),
+        (nameof(PipePacesConsecutiveInvalidMessages), PipePacesConsecutiveInvalidMessages),
         (nameof(PipeRejectsConcurrentReceivesAndRecovers), PipeRejectsConcurrentReceivesAndRecovers),
         (nameof(PipeCancelsConnectedReadAndReleasesChannel), PipeCancelsConnectedReadAndReleasesChannel),
         (nameof(PipeRecoversWhenClientClosesBeforeReceive), PipeRecoversWhenClientClosesBeforeReceive),
@@ -247,6 +248,17 @@ internal static class StatuslinePipeTests
         await client.ConnectAsync(deadline.Token);
         await client.WriteAsync(new byte[] { 0 }, deadline.Token);
         Assert.True(await receive is null);
+    }
+
+    private static async Task PipePacesConsecutiveInvalidMessages()
+    {
+        var channel = Guid.NewGuid();
+        using var listener = LocalStatuslinePipe.Listen(channel);
+        var started = TimeProvider.System.GetTimestamp();
+        for (var index = 0; index < 4; index++)
+            await AssertAcceptsInvalidFrameAsync(listener, channel);
+
+        Assert.True(TimeProvider.System.GetElapsedTime(started) >= TimeSpan.FromMilliseconds(275));
     }
 
     private static async Task AssertCancelledAsync(Task operation)

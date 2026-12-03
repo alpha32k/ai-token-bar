@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using AITokenBar.App.Localization;
+using AITokenBar.Core.Runtime;
 using AITokenBar.Core.Settings;
 
 namespace AITokenBar.App.ViewModels;
@@ -9,14 +10,16 @@ public sealed class FoundationViewModel : INotifyPropertyChanged
 {
     private readonly SettingsStore store;
     private readonly CultureInfo systemCulture;
+    private readonly LocalErrorLog? errorLog;
     private int editRevision;
 
-    public FoundationViewModel(SettingsStore store, CultureInfo systemCulture)
+    public FoundationViewModel(SettingsStore store, CultureInfo systemCulture, LocalErrorLog? errorLog = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(systemCulture);
         this.store = store;
         this.systemCulture = systemCulture;
+        this.errorLog = errorLog;
         Strings = new AppStrings(Settings.Language, systemCulture);
     }
 
@@ -31,6 +34,14 @@ public sealed class FoundationViewModel : INotifyPropertyChanged
         var result = await store.LoadAsync(cancellationToken);
         UpdateSettings(result.Settings);
         UpdatePersistenceStatus(result.Status);
+        if (errorLog is not null)
+        {
+            await errorLog.PruneAsync();
+            if (result.Status == SettingsStatus.Unavailable)
+                await errorLog.RecordAsync(LocalError.SettingsUnavailable);
+            if (result.Status == SettingsStatus.DefaultsAfterInvalid)
+                await errorLog.RecordAsync(LocalError.InvalidSettingsDefaultsUsed);
+        }
     }
 
     public async Task ApplySettingsAsync(AppSettings settings, CancellationToken cancellationToken = default)
@@ -50,6 +61,8 @@ public sealed class FoundationViewModel : INotifyPropertyChanged
         var result = await save;
         if (revision == editRevision)
             UpdatePersistenceStatus(result);
+        if (result == SettingsStatus.Unavailable && errorLog is not null)
+            await errorLog.RecordAsync(LocalError.SettingsUnavailable);
     }
 
     private void UpdateSettings(AppSettings settings)

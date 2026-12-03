@@ -67,6 +67,17 @@ On the same experimental Windows host, a metadata-only recheck found valid OpenA
 
 The isolated Release build using `--artifacts-path artifacts/phase3-runtime-verify` had 0 warnings and 0 errors. The suite run against that output passed 69/69 cases. Three new cases use only empty or invalid local pipe traffic to cover overlapping receive attempts, cancelling a connected read, and recovery from a client that closes before accept. The review reproduced the connection failures and checked first-instance ownership and the same-user DACL. Live quota and GUI evidence remains pending for all three providers.
 
+### Independent Phase 3–6 checks
+
+On 2026-12-03 the experimental Windows host built Release with `--artifacts-path artifacts/phase-independent` using .NET SDK 10.0.404. The build had 0 warnings and 0 errors. The full executable suite passed 105/105 cases.
+
+| Phase | Evidence |
+|---|---|
+| 3 | Synthetic Codex JSONL handshake and read, malformed response and request-scope checks. Synthetic Statusline stdin, channel rotation, bounded input, receive pacing and consent/ownership transform checks. The built callback also exited with code 0 and empty stdout/stderr when stdin stayed open. Live provider settings, account data and model calls were outside this run. |
+| 4 | Thirteen runtime tests cover independent refresh, single-flight, 15-second timeout, hover and interval scheduling, cancellation and shutdown, retry and reconnect, account generation, passive behavior, and low-quota notification deduplication. Local error log tests cover the seven-day retention boundary, file scope and daily size limit. |
+| 5 | `pwsh -NoProfile -File installer/Test-Package.ps1` passed 9/9 cases. A self-contained .NET Desktop 10.0.15 app publish was staged with 476 explicit file entries and the corresponding SHA-256 checks. Inno Setup compilation and interactive installation are pending. |
+| 6 | Thirteen offline cases cover stable release selection, exact manifest and asset validation, replay and altered-asset rejection, cancellation, health-before-commit and rollback/recovery decisions. Signature tests use in-memory test keys. |
+
 ## Automated coverage
 
 | Area | Required cases |

@@ -87,6 +87,9 @@ public sealed record ProviderState
 
     public ProviderState ClearAccount() => Reset(CanReceiveSamples ? ProviderStatus.Waiting : Status);
 
+    public ProviderState MarkStale() =>
+        LastGood is not null && Status != ProviderStatus.Stale ? this with { Status = ProviderStatus.Stale } : this;
+
     private bool CanReceiveSamples => Status is ProviderStatus.Waiting or ProviderStatus.Fresh or ProviderStatus.Stale
         or ProviderStatus.Error;
 

@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Current status: Phases 1 and 2 accepted by the maintainer. Phase 3 is in progress. Offline quota validation and Windows IPC checks have passed locally, and live provider acceptance remains open. Do not parallelize work in a way that bypasses dependencies below.
+Current status: Phases 1 and 2 accepted by the maintainer. Phase 3 is in progress and live provider acceptance remains open. The maintainer authorized independent Phase 4, 5 and 6 development while that evidence is pending. Preserve dependencies between components and all phase exit gates.
 
 | Phase | Work after authorization | Exit gate |
 |---|---|---|
@@ -88,6 +88,33 @@ The initial Phase 2 build passed 43 automated cases. The re-audit fixed overlay 
 - Each provider has an offline parser for the documented quota fields and separate fixture tests. The local Statusline transport has automated synthetic IPC tests. Deployment of a callback, consented configuration, session/account isolation, freshness calibration and live acceptance remain open under D80–88.
 - Production exposes the disconnected state until the applicable integration gates pass. Review the [provider verification status](PROVIDERS.md#phase-3-verification-status) and [Phase 3 test evidence](TESTING.md#phase-3-offline-evidence).
 - Phase 3 is complete only after real official quota data from all three providers has been verified in the AI Token Bar GUI. See the [actions before live GUI acceptance](PROVIDERS.md#actions-before-live-gui-acceptance).
+
+### Live validation blockers
+
+| Provider | Local evidence | Blocking evidence |
+|---|---|---|
+| Codex | Valid OpenAI signature and generated App Server schema | OpenAI confirmation of supported use by this new local app with provider-managed authentication under D61. A documented privacy-safe way to invalidate quota on an external account change, then a real quota comparison in the GUI. |
+| Claude Code | PATH and standard installation checks did not find the CLI | Supported Windows CLI in an eligible independent tester's own profile, explicit consent, preservation of existing Statusline behavior in Git Bash and PowerShell, safe account isolation, and a real quota comparison in the GUI. |
+| Google Antigravity | Valid Google signature. File metadata did not establish a usable version. | Supported CLI version in an eligible independent tester's own profile, explicit consent, preservation of existing Statusline behavior under `cmd /c`, documented group mapping, safe account isolation, and a real quota comparison in the GUI. |
+
+Phase 3 offline work includes the bounded callback executable and synthetic stdio/IPC tests. Keep provider activation, live configuration changes and provider-dependent freshness policy gated by the evidence above.
+
+### Independent Phase 4–6 development
+
+| Phase | Work that can proceed independently | Dependencies retained |
+|---|---|---|
+| 4 | Runtime scheduling, retry/cancellation, stale-state and notification policy, and local diagnostics against synthetic providers | Live freshness, real account invalidation, and provider behavior require Phase 3 evidence. |
+| 5 | Offline x64 packaging prototype, installer stages, path ownership, per-user options, and disposable Windows installation tests | Upgrade/rollback depends on the validated Phase 6 transaction. Provider restoration requires proven Statusline ownership and consent. |
+| 6 | Stable-release selection, signed manifest and asset verification, user consent flow, and isolated transaction/recovery tests | Update activation requires the installer transaction, production trust pin and verified end-to-end Windows evidence. |
+
+The 93 decisions and approved GUI design continue to apply. Keep `v1.0.0` publication blocked until Phase 3 live GUI verification and all other release gates pass.
+
+### Independent implementation progress
+
+- **Phase 3, D61 and D79–88.** The offline Codex stdio flow exchanges the documented handshake and quota request with synthetic streams. The standalone Statusline bridge and the receiving provider support bounded stdin, normalized Windows IPC and cancellation. A pure configuration transform requires consent, declines an existing setting, and removes only a matching owned setting. A live configuration writer, shell coexistence proof and safe account-change evidence remain pending.
+- **Phase 4, D14, D44–47 and D64–66.** The provider scheduler and low-quota notification policy have synthetic coverage. The app records bounded local settings failure codes. Windows notification delivery, lifecycle wiring with active adapters, passive freshness and resource measurements remain open.
+- **Phase 5, D30 and D49–60.** A first-install Inno Setup source and package staging tools are available. Package contents were staged from a self-contained build. Authenticated Inno compiler availability, Setup compilation and clean Windows install/uninstall tests remain pending.
+- **Phase 6, D35–39 and D69–72.** Stable release metadata, canonical signed manifests, asset hash/length verification and update recovery decisions have offline tests. Live GitHub checking, update download and application, persistent transaction recovery, the standalone updater and end-to-end Windows verification remain pending.
 
 ## Scope guard
 

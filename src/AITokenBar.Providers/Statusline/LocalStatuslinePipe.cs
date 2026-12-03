@@ -19,8 +19,10 @@ public sealed class LocalStatuslinePipe : IDisposable
     private const uint PipeInputBufferBytes = 8192;
     private const int ClientClosedBeforeConnectHResult = unchecked((int)0x800700E8); // ERROR_NO_DATA
     private static readonly TimeSpan TransferTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan MinimumReceiveInterval = TimeSpan.FromMilliseconds(100);
     private readonly NamedPipeServerStream listener;
     private int receiveInProgress;
+    private long? lastReceiveTimestamp;
 
     private LocalStatuslinePipe(NamedPipeServerStream listener) => this.listener = listener;
 
@@ -113,6 +115,13 @@ public sealed class LocalStatuslinePipe : IDisposable
 
         try
         {
+            if (lastReceiveTimestamp is { } previous)
+            {
+                var remaining = MinimumReceiveInterval - TimeProvider.System.GetElapsedTime(previous);
+                if (remaining > TimeSpan.Zero)
+                    await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
+            }
+
             try
             {
                 await listener.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -123,12 +132,14 @@ public sealed class LocalStatuslinePipe : IDisposable
                 if (!DisconnectNamedPipe(listener.SafePipeHandle))
                     throw new Win32Exception(Marshal.GetLastPInvokeError());
 
+                lastReceiveTimestamp = TimeProvider.System.GetTimestamp();
                 cancellationToken.ThrowIfCancellationRequested();
                 return null;
             }
 
             try
             {
+                lastReceiveTimestamp = TimeProvider.System.GetTimestamp();
                 return await ReadFrameAsync(expectedProvider, clock, cancellationToken).ConfigureAwait(false);
             }
             finally

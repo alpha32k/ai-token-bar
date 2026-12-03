@@ -22,6 +22,8 @@ Prototype `Setup.exe`, `manifest.json`, and `manifest.sig`. List any separate up
 
 ## Release workflow
 
+The offline library implements stable selection for bounded GitHub release metadata, signature and asset verification, and recovery decisions exercised with in-memory keys and synthetic transactions. The production trust pin, download and execution, atomic on-disk version switch, and health acknowledgment remain open.
+
 - Developer pushes authorized source and release tag; GitHub Actions builds, runs tests and prepares offline Setup.exe, checksums and unsigned manifest / release draft. No production private key in CI. Restrict workflow permissions and review dependency changes.
 - Developer downloads/reviews exact build artifacts, runs manual Windows acceptance tests, signs final manifest locally with protected private key and verifies generated signature/digests against final assets. Upload signed assets to draft; verify hashes match; then manually publish only after all required checks pass.
 - Private key remains developer-controlled; encrypted offline backup kept separately. Plan recovery/rotation before release, never trust unsigned remote key change. No actual key creation or publishing in documentation phase.

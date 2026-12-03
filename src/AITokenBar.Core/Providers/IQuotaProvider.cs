@@ -31,18 +31,26 @@ public enum ProviderRefreshStatus
 
 public sealed class ProviderRefreshResult
 {
-    private ProviderRefreshResult(ProviderRefreshStatus status, ProviderSnapshot? snapshot = null)
+    private ProviderRefreshResult(ProviderRefreshStatus status, ProviderSnapshot? snapshot = null, TimeSpan? retryAfter = null)
     {
         Status = status;
         Snapshot = snapshot;
+        RetryAfter = retryAfter;
     }
 
     public ProviderRefreshStatus Status { get; }
     public ProviderSnapshot? Snapshot { get; }
+    public TimeSpan? RetryAfter { get; }
 
     public static ProviderRefreshResult NoSample { get; } = new(ProviderRefreshStatus.NoSample);
     public static ProviderRefreshResult TransientFailure { get; } = new(ProviderRefreshStatus.TransientFailure);
     public static ProviderRefreshResult PermanentFailure { get; } = new(ProviderRefreshStatus.PermanentFailure);
+
+    public static ProviderRefreshResult RetryLater(TimeSpan retryAfter)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(retryAfter, TimeSpan.Zero);
+        return new(ProviderRefreshStatus.TransientFailure, retryAfter: retryAfter);
+    }
 
     public static ProviderRefreshResult FromSnapshot(ProviderSnapshot snapshot)
     {

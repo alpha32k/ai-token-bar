@@ -1,0 +1,483 @@
+using AITokenBar.Core.Providers;
+
+namespace AITokenBar.Core.Runtime;
+
+public enum RefreshTrigger
+{
+    Startup,
+    Scheduled,
+    Hover,
+    Manual,
+    Resume,
+    Reconnect
+}
+
+public sealed class ProviderRefreshCoordinator
+{
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan HoverCooldown = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];
+    private readonly Lock gate = new();
+    private readonly TimeProvider clock;
+    private readonly Func<TimeSpan> retryJitter;
+    private readonly Dictionary<ProviderId, ProviderEntry> providers;
+    private TaskCompletionSource scheduleChanged = NewSignal();
+    private TimeSpan refreshInterval = TimeSpan.FromMinutes(5);
+    private bool online = true;
+    private int running;
+    private bool stopping;
+
+    public ProviderRefreshCoordinator(IEnumerable<IQuotaProvider> providers, TimeProvider? clock = null,
+        Func<TimeSpan>? retryJitter = null)
+    {
+        ArgumentNullException.ThrowIfNull(providers);
+        this.providers = providers.ToDictionary(provider => provider.Id, provider => new ProviderEntry(provider));
+        this.clock = clock ?? TimeProvider.System;
+        this.retryJitter = retryJitter ?? (() => TimeSpan.FromMilliseconds(Random.Shared.Next(0, 1001)));
+    }
+
+    public event Action<ProviderId>? StateChanged;
+
+    public ProviderState GetState(ProviderId provider)
+    {
+        lock (gate)
+            return providers[provider].State;
+    }
+
+    public void SetRefreshInterval(int minutes)
+    {
+        if (minutes is not (1 or 2 or 5 or 10 or 15))
+            throw new ArgumentOutOfRangeException(nameof(minutes));
+
+        lock (gate)
+        {
+            refreshInterval = TimeSpan.FromMinutes(minutes);
+            WakeScheduler();
+        }
+    }
+
+    public Task RefreshAsync(RefreshTrigger trigger, ProviderId? provider = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Enum.IsDefined(trigger))
+            throw new ArgumentOutOfRangeException(nameof(trigger));
+
+        lock (gate)
+        {
+            if (provider is { } id)
+                return QueueRefresh(providers[id], trigger, cancellationToken);
+
+            return Task.WhenAll(providers.Values.Select(entry => QueueRefresh(entry, trigger, cancellationToken)));
+        }
+    }
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref running, 1) != 0)
+            throw new InvalidOperationException("The refresh scheduler is already running.");
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                (Task Changed, TimeSpan? Delay) schedule;
+                lock (gate)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        break;
+
+                    foreach (var entry in providers.Values)
+                        _ = QueueRefresh(entry, RefreshTrigger.Scheduled, cancellationToken);
+
+                    schedule = (scheduleChanged.Task, GetNextDelay());
+                }
+
+                try
+                {
+                    if (schedule.Delay is { } delay)
+                        await schedule.Changed.WaitAsync(delay, clock, cancellationToken).ConfigureAwait(false);
+                    else
+                        await schedule.Changed.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    // The next provider is due.
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            Task[] active;
+            lock (gate)
+            {
+                stopping = true;
+                active = providers.Values.Where(entry => entry.Active is not null)
+                    .Select(entry =>
+                    {
+                        CancelActive(entry);
+                        return entry.Active!.Completed.Task;
+                    }).ToArray();
+            }
+
+            await Task.WhenAll(active).ConfigureAwait(false);
+            lock (gate)
+            {
+                stopping = false;
+                Volatile.Write(ref running, 0);
+            }
+        }
+    }
+
+    public async Task SetOnlineAsync(bool value, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var changed = new List<ProviderId>();
+        Task reconnect = Task.CompletedTask;
+        lock (gate)
+        {
+            if (online == value)
+                return;
+
+            online = value;
+            if (!online)
+            {
+                foreach (var entry in providers.Values)
+                {
+                    if (entry.Provider.Mode != ProviderMode.Pull)
+                        continue;
+
+                    CancelActive(entry);
+                    if (MarkStale(entry))
+                        changed.Add(entry.Provider.Id);
+                }
+            }
+            else
+            {
+                foreach (var entry in providers.Values)
+                    entry.ReconnectPending = entry.Active is null || entry.Provider.Mode == ProviderMode.Pull;
+                reconnect = Task.WhenAll(providers.Values.Select(entry => QueueRefresh(entry, RefreshTrigger.Reconnect, cancellationToken)));
+            }
+            WakeScheduler();
+        }
+
+        foreach (var providerId in changed)
+            Publish(providerId);
+
+        await reconnect.ConfigureAwait(false);
+    }
+
+    public void ClearAccount(ProviderId provider)
+    {
+        lock (gate)
+        {
+            var entry = providers[provider];
+            CancelActive(entry);
+            entry.State = entry.State.ClearAccount();
+            entry.PermanentFailure = false;
+            entry.Failures = 0;
+            entry.LastCompleted = null;
+            entry.LastSuccess = null;
+            entry.Backoff = TimeSpan.Zero;
+            WakeScheduler();
+        }
+
+        Publish(provider);
+    }
+
+    public bool AcceptPassiveSnapshot(ProviderSnapshot snapshot, long generation)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        lock (gate)
+        {
+            if (!providers.TryGetValue(snapshot.Provider, out var entry) || entry.Provider.Mode != ProviderMode.Passive)
+                return false;
+
+            var next = entry.State.AcceptPassiveSnapshot(snapshot, generation);
+            if (ReferenceEquals(next, entry.State))
+                return false;
+
+            entry.State = next;
+            entry.LastSuccess = clock.GetTimestamp();
+        }
+
+        Publish(snapshot.Provider);
+        return true;
+    }
+
+    private Task QueueRefresh(ProviderEntry entry, RefreshTrigger trigger, CancellationToken cancellationToken)
+    {
+        if (!CanStart(entry) || !online && trigger is RefreshTrigger.Resume or RefreshTrigger.Reconnect)
+            return Task.CompletedTask;
+
+        if (Remaining(entry.LastCompleted, entry.Backoff) > TimeSpan.Zero)
+            return Task.CompletedTask;
+
+        if (trigger == RefreshTrigger.Scheduled && ScheduledDelay(entry) > TimeSpan.Zero)
+            return Task.CompletedTask;
+
+        if (trigger == RefreshTrigger.Reconnect && !entry.ReconnectPending)
+            return Task.CompletedTask;
+
+        if (trigger == RefreshTrigger.Hover && Remaining(entry.LastSuccess, HoverCooldown) > TimeSpan.Zero)
+            return Task.CompletedTask;
+
+        entry.ReconnectPending = false;
+        entry.State = entry.State.BeginRefresh();
+        var work = new ActiveRefresh(entry.State.RefreshSequence, entry.State.Generation, cancellationToken);
+        entry.Active = work;
+        _ = Task.Run(() => ProcessAsync(entry, work));
+        return work.Completed.Task;
+    }
+
+    private async Task ProcessAsync(ProviderEntry entry, ActiveRefresh work)
+    {
+        using var timeout = new CancellationTokenSource(QueryTimeout, clock);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(work.Cancellation.Token, timeout.Token);
+        Publish(entry.Provider.Id);
+        var query = QueryAsync(entry, work, request.Token);
+        RefreshOutcome outcome;
+        try
+        {
+            outcome = await query.WaitAsync(request.Token).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Provider exception text may contain sensitive input.
+            outcome = new(ProviderRefreshResult.TransientFailure);
+        }
+
+        var queryFinished = query.IsCompleted;
+        lock (gate)
+        {
+            if (work.Cancellation.IsCancellationRequested)
+                entry.State = entry.State.CompleteRefresh(work.Sequence);
+            else if (entry.State.Generation == work.Generation)
+                ApplyResult(entry, work.Sequence, timeout.IsCancellationRequested
+                    ? new(ProviderRefreshResult.TransientFailure) : outcome);
+            if (queryFinished)
+                Release(entry, work);
+        }
+
+        Publish(entry.Provider.Id);
+        work.Completed.TrySetResult();
+        if (queryFinished)
+            return;
+
+        // A timed-out worker still owns this provider until it actually stops.
+        try
+        {
+            await query.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // The visible result has already been settled.
+        }
+        finally
+        {
+            lock (gate)
+                Release(entry, work);
+        }
+    }
+
+    private async Task<RefreshOutcome> QueryAsync(ProviderEntry entry, ActiveRefresh work, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var availability = await entry.Provider.CheckAvailabilityAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!IsCurrent(entry, work) || cancellationToken.IsCancellationRequested)
+                return new(ProviderRefreshResult.NoSample);
+
+            if (availability == ProviderAvailability.Unconnected && entry.State.LastGood is not null)
+                return new(ProviderRefreshResult.TransientFailure);
+
+            if (availability == ProviderAvailability.Available)
+                entry.State = entry.State.SetAvailability(availability);
+        }
+
+        if (availability != ProviderAvailability.Available || entry.Provider.Mode == ProviderMode.Passive)
+            return new(ProviderRefreshResult.NoSample, availability);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(await entry.Provider.RefreshAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    private void ApplyResult(ProviderEntry entry, long sequence, RefreshOutcome outcome)
+    {
+        if (!entry.State.IsRefreshing || entry.State.RefreshSequence != sequence)
+            return;
+
+        entry.LastCompleted = clock.GetTimestamp();
+        if (outcome.Availability is { } availability)
+            entry.State = entry.State.SetAvailability(availability);
+
+        var result = outcome.Result.Snapshot is { } sample && sample.Provider != entry.Provider.Id
+            ? ProviderRefreshResult.TransientFailure : outcome.Result;
+        switch (result.Status)
+        {
+            case ProviderRefreshStatus.NoSample:
+                entry.State = entry.State.CompleteRefresh(sequence);
+                ResetBackoff(entry);
+                break;
+            case ProviderRefreshStatus.SampleAvailable:
+                var previous = entry.State.LastGood;
+                entry.State = entry.State.CompleteRefresh(sequence, result.Snapshot);
+                if (!ReferenceEquals(previous, entry.State.LastGood))
+                    entry.LastSuccess = entry.LastCompleted;
+                ResetBackoff(entry);
+                break;
+            case ProviderRefreshStatus.TransientFailure:
+                entry.State = entry.State.FailRefresh(sequence);
+                var attempt = Math.Min(entry.Failures, RetryDelays.Length);
+                entry.Failures = Math.Min(entry.Failures + 1, RetryDelays.Length);
+                var delay = attempt < RetryDelays.Length
+                    ? RetryDelays[attempt] + BoundedJitter()
+                    : refreshInterval;
+                entry.Backoff = Max(delay, result.RetryAfter.GetValueOrDefault());
+                break;
+            case ProviderRefreshStatus.PermanentFailure:
+                entry.State = entry.State.FailRefresh(sequence);
+                entry.PermanentFailure = true;
+                break;
+        }
+    }
+
+    private static void ResetBackoff(ProviderEntry entry)
+    {
+        entry.Failures = 0;
+        entry.Backoff = TimeSpan.Zero;
+    }
+
+    private bool CanStart(ProviderEntry entry) => !stopping && entry.Active is null && !entry.PermanentFailure
+        && (online || entry.Provider.Mode == ProviderMode.Passive);
+
+    private static bool IsCurrent(ProviderEntry entry, ActiveRefresh work) =>
+        entry.State.IsRefreshing && entry.State.RefreshSequence == work.Sequence && entry.State.Generation == work.Generation;
+
+    private static void CancelActive(ProviderEntry entry)
+    {
+        if (entry.Active is { } work)
+            work.Cancel();
+    }
+
+    private static bool MarkStale(ProviderEntry entry)
+    {
+        var previous = entry.State;
+        entry.State = previous.MarkStale();
+        return !ReferenceEquals(previous, entry.State);
+    }
+
+    private void Release(ProviderEntry entry, ActiveRefresh work)
+    {
+        entry.Active = null;
+        _ = work.DisposeWhenCancelledAsync();
+        WakeScheduler();
+    }
+
+    private TimeSpan? GetNextDelay()
+    {
+        TimeSpan? earliest = null;
+        foreach (var entry in providers.Values)
+        {
+            if (!CanStart(entry))
+                continue;
+
+            var delay = ScheduledDelay(entry);
+            if (earliest is null || delay < earliest)
+                earliest = delay;
+        }
+
+        return earliest > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : earliest;
+    }
+
+    private TimeSpan ScheduledDelay(ProviderEntry entry)
+    {
+        var backoff = Remaining(entry.LastCompleted, entry.Backoff);
+        if (entry.Backoff > TimeSpan.Zero || online && entry.ReconnectPending)
+            return backoff;
+
+        return Remaining(entry.LastCompleted, refreshInterval);
+    }
+
+    private TimeSpan Remaining(long? since, TimeSpan duration) =>
+        since is { } timestamp ? Max(TimeSpan.Zero, duration - clock.GetElapsedTime(timestamp)) : TimeSpan.Zero;
+
+    private TimeSpan BoundedJitter() => Max(TimeSpan.Zero, Min(retryJitter(), TimeSpan.FromSeconds(1)));
+    private static TimeSpan Max(TimeSpan left, TimeSpan right) => left >= right ? left : right;
+    private static TimeSpan Min(TimeSpan left, TimeSpan right) => left <= right ? left : right;
+
+    private void WakeScheduler()
+    {
+        var previous = scheduleChanged;
+        scheduleChanged = NewSignal();
+        previous.TrySetResult();
+    }
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private void Publish(ProviderId provider)
+    {
+        if (StateChanged is not { } subscribers)
+            return;
+
+        foreach (Action<ProviderId> subscriber in subscribers.GetInvocationList())
+        {
+            try
+            {
+                subscriber(provider);
+            }
+            catch (Exception)
+            {
+                // A presentation subscriber cannot stop provider scheduling.
+            }
+        }
+    }
+
+    private sealed class ProviderEntry(IQuotaProvider provider)
+    {
+        public IQuotaProvider Provider { get; } = provider;
+        public ProviderState State { get; set; } = new(provider.Id);
+        public long? LastCompleted { get; set; }
+        public long? LastSuccess { get; set; }
+        public int Failures { get; set; }
+        public TimeSpan Backoff { get; set; }
+        public bool PermanentFailure { get; set; }
+        public bool ReconnectPending { get; set; }
+        public ActiveRefresh? Active { get; set; }
+    }
+
+    private readonly record struct RefreshOutcome(ProviderRefreshResult Result, ProviderAvailability? Availability = null);
+
+    private sealed class ActiveRefresh(long sequence, long generation, CancellationToken cancellationToken)
+    {
+        private Task? cancellation;
+
+        public long Sequence { get; } = sequence;
+        public long Generation { get; } = generation;
+        public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        public TaskCompletionSource Completed { get; } = NewSignal();
+
+        public void Cancel() => cancellation ??= Cancellation.CancelAsync();
+
+        public async Task DisposeWhenCancelledAsync()
+        {
+            try
+            {
+                if (cancellation is { } callbacks)
+                    await callbacks.ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Callback exception text may contain sensitive input.
+            }
+            finally
+            {
+                Cancellation.Dispose();
+            }
+        }
+    }
+}

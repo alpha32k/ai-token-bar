@@ -8,6 +8,9 @@ public static class CodexQuotaPayload
     public static QuotaPayloadResult Parse(ReadOnlyMemory<byte> payload, DateTimeOffset observation) =>
         ProviderPayload.Parse(payload, ProviderId.Codex, observation, Read);
 
+    internal static QuotaPayloadResult ReadResult(JsonElement result, DateTimeOffset observation) =>
+        ProviderPayload.ReadResult(result, ProviderId.Codex, observation, Read);
+
     private static IReadOnlyList<QuotaWindow> Read(JsonElement root, DateTimeOffset observation)
     {
         var legacy = ProviderPayload.Object(root, "rateLimits");

@@ -23,4 +23,6 @@ Uninstall available through Windows per-user installed apps. Ask whether to remo
 
 ## Acceptance
 
+The [first-install prototype](installer/README.md) stages explicit files and hashes from a self-contained publish, with fixture checks for invalid inputs. Compiling the wizard and running the supported offline install/uninstall matrix require the authenticated Inno Setup 7.1.1 x64 compiler.
+
 Offline clean install with no .NET runtime; no UAC elevation; selectable writable path including spaces; Turkish/English and system theme; all checkbox combinations; cancel/fail recovery; first run and single-instance behavior; upgrade retains settings; uninstall with both choices, including existing provider config changes. Verify supported x64 Windows 10 and 11 builds; no unsupported-build claims until tested.

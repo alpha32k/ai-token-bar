@@ -32,7 +32,9 @@ Acceptance blockers before v1.0.0: tested Windows CLI variants and supported pro
 
 ## Phase 3 verification status
 
-The parsers consume bounded memory buffers and return only normalized quota windows. Source observations remain separate by provider. A missing, expired or unsupported window produces no row value. The application has no live provider adapter or deployed Statusline callback yet.
+The parsers consume bounded memory buffers and return only normalized quota windows. Source observations remain separate by provider. A missing, expired or unsupported window produces no row value. The offline components include a Codex stdio quota reader and a Windows Statusline bridge with a scoped listener. Production binding and callback deployment are pending live acceptance.
+
+The offline Codex reader aborts on any `account/updated` notification. Installed versions that emit an initial `workspaceRoutingReady` account notification need a version-specific readiness rule before activation. The one-shot response cannot monitor account changes after returning quota. The test-only configuration transform declines an existing `statusLine` key and removes only a matching app-owned setting. A live writer must establish managed settings precedence, checked shell invocation and atomic conflict handling first.
 
 | Provider | Verified schema and offline implementation | Live acceptance still required |
 |---|---|---|

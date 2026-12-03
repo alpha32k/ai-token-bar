@@ -6,7 +6,7 @@ namespace AITokenBar.Providers;
 
 internal static class ProviderPayload
 {
-    private const int MaximumPayloadBytes = 128 * 1024;
+    internal const int MaximumPayloadBytes = 128 * 1024;
     private static readonly JsonDocumentOptions Options = new()
     {
         AllowDuplicateProperties = false,
@@ -25,11 +25,7 @@ internal static class ProviderPayload
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 return default;
 
-            var observedAtUtc = observation.ToUniversalTime();
-            var windows = read(document.RootElement, observedAtUtc);
-            return windows.Count == 0
-                ? new(QuotaPayloadStatus.NoData)
-                : new(QuotaPayloadStatus.Sample, new ProviderSnapshot(provider, observedAtUtc, windows));
+            return ReadResult(document.RootElement, provider, observation, read);
         }
         catch (JsonException)
         {
@@ -44,6 +40,16 @@ internal static class ProviderPayload
         {
             return default;
         }
+    }
+
+    internal static QuotaPayloadResult ReadResult(JsonElement root, ProviderId provider, DateTimeOffset observation,
+        Func<JsonElement, DateTimeOffset, IReadOnlyList<QuotaWindow>> read)
+    {
+        var observedAtUtc = observation.ToUniversalTime();
+        var windows = read(root, observedAtUtc);
+        return windows.Count == 0
+            ? new(QuotaPayloadStatus.NoData)
+            : new(QuotaPayloadStatus.Sample, new ProviderSnapshot(provider, observedAtUtc, windows));
     }
 
     internal static JsonElement Optional(JsonElement parent, string name, JsonValueKind kind)
