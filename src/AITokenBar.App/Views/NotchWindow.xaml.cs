@@ -39,6 +39,7 @@ public partial class NotchWindow : Window
     private bool popupMoveQueued;
     private bool reanchoringPopup;
     private bool keyboardNavigation;
+    private bool panelShown;
 
     public NotchWindow(NotchViewModel model)
     {
@@ -62,6 +63,7 @@ public partial class NotchWindow : Window
     }
 
     public event EventHandler? ExitRequested;
+    public event EventHandler? PanelOpened;
 
     public void ShowInitialState() => ApplyInteraction(animate: false);
 
@@ -218,6 +220,7 @@ public partial class NotchWindow : Window
 
         if (!interaction.IsVisible)
         {
+            panelShown = false;
             hoverTimer.Stop();
             pendingHover = HoverTransition.None;
             if (IsVisible)
@@ -235,6 +238,8 @@ public partial class NotchWindow : Window
         SettingsView.MaxHeight = Math.Max(1, maxHeight - 48);
 
         var expanded = interaction.IsExpanded;
+        var opened = expanded && !panelShown;
+        panelShown = expanded;
         PanelContent.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         NotchGrip.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         PanelContent.Measure(new Size(PanelContent.Width, double.PositiveInfinity));
@@ -252,6 +257,8 @@ public partial class NotchWindow : Window
 
         PositionWindow();
         QueueHover();
+        if (opened)
+            PanelOpened?.Invoke(this, EventArgs.Empty);
     }
 
     private void ApplySize(DependencyProperty property, double from, double target, bool animate)

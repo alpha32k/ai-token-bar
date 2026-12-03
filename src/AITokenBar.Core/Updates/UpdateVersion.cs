@@ -20,6 +20,7 @@ internal sealed class UpdateVersion
 
     public string Text { get; }
     public bool IsStable { get; }
+    public string PrecedenceKey => string.Join('.', _core);
 
     public static UpdateVersion? Parse(string? value)
     {

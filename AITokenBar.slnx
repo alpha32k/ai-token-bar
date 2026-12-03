@@ -4,6 +4,7 @@
     <Project Path="src/AITokenBar.Core/AITokenBar.Core.csproj" />
     <Project Path="src/AITokenBar.Providers/AITokenBar.Providers.csproj" />
     <Project Path="src/AITokenBar.StatuslineBridge/AITokenBar.StatuslineBridge.csproj" />
+    <Project Path="src/AITokenBar.Updater/AITokenBar.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AITokenBar.Foundation.Tests/AITokenBar.Foundation.Tests.csproj" />

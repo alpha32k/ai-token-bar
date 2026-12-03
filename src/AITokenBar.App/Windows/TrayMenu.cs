@@ -39,6 +39,9 @@ internal sealed class TrayMenu : IDisposable
         exit.Text = strings["Exit"];
     }
 
+    public void ShowLowQuota(string title, string message) =>
+        icon.ShowBalloonTip(5000, title, message, Forms.ToolTipIcon.Warning);
+
     public void Dispose()
     {
         icon.Visible = false;

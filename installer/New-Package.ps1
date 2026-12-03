@@ -91,10 +91,15 @@ $compiler = $null
 if ($CompilerPath) {
     $compiler = Get-Item -LiteralPath $CompilerPath -Force
     Assert-OrdinaryPath $compiler.FullName
-    if ($compiler.Name -ne 'ISCC.exe' -or
-        $compiler.VersionInfo.FileMajorPart -ne 7 -or $compiler.VersionInfo.FileMinorPart -ne 1 -or
-        $compiler.VersionInfo.FileBuildPart -ne 1 -or !(Test-X64Executable $compiler.FullName)) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $compiler.FullName
+    $publisher = $signature.SignerCertificate?.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+    if ($compiler.Name -ne 'ISCC.exe' -or !(Test-X64Executable $compiler.FullName) -or
+        $signature.Status -ne 'Valid' -or $publisher -ne 'Pyrsys B.V.') {
         throw 'Specify the verified Inno Setup 7.1.1 x64 ISCC.exe.'
+    }
+    $engineVersion = & $compiler.FullName '--version'
+    if ($LASTEXITCODE -ne 0 -or ($engineVersion -join '').Trim() -ne '7.1.1') {
+        throw 'The compiler engine must report version 7.1.1.'
     }
 }
 

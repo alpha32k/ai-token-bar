@@ -39,6 +39,9 @@
   <data name="Startup" xml:space="preserve"><value>Windows açılışında çalıştır</value></data>
   <data name="StartupSetup" xml:space="preserve"><value>Windows başlangıç kaydı kurulumdan sonra uygulanır.</value></data>
   <data name="LowQuota" xml:space="preserve"><value>Düşük kota bildirimi</value></data>
+  <data name="LowQuotaNoticeTitle" xml:space="preserve"><value>Düşük kota</value></data>
+  <data name="LowQuotaNoticeMessage" xml:space="preserve"><value>{0} · {1} · {2} kaldı</value></data>
+  <data name="QuotaNoticeGroup" xml:space="preserve"><value>{0} {1}</value></data>
   <data name="Threshold" xml:space="preserve"><value>Bildirim eşiği</value></data>
   <data name="RememberSections" xml:space="preserve"><value>Açık bölümleri hatırla</value></data>
   <data name="Animations" xml:space="preserve"><value>Arayüz animasyonları</value></data>

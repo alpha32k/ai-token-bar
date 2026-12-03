@@ -79,7 +79,7 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
         State = state;
         strings = localized;
 
-        var supported = state.LastGood?.Windows.Where(window => WindowOrder(window.DisplayKey) >= 0).ToArray() ?? [];
+        var supported = state.LastGood?.Windows.Where(window => WindowOrder(Id, window.DisplayKey) >= 0).ToArray() ?? [];
         visibleObservation = supported.Any(window => window.RemainingPercent is not null || window.ResetAtUtc is not null)
             ? state.LastGood?.ObservedAtUtc : null;
         if (!CanExpand)
@@ -99,21 +99,23 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
     private IReadOnlyList<QuotaRowViewModel> CreateRows(IEnumerable<QuotaWindow> windows, AppSettings settings)
     {
         var groups = new HashSet<string>(StringComparer.Ordinal);
-        return windows.OrderBy(window => WindowOrder(window.DisplayKey))
+        return windows.OrderBy(window => WindowOrder(Id, window.DisplayKey))
             .Select(window =>
             {
-                var group = window.DisplayKey switch
-                {
-                    "QuotaGeminiFiveHour" or "QuotaGeminiWeekly" => "GeminiGroup",
-                    "QuotaPartnerFiveHour" or "QuotaPartnerWeekly" => "PartnerGroup",
-                    _ => null
-                };
+                var group = GroupKey(window.DisplayKey);
                 var groupLabel = group is not null && groups.Add(group) ? strings[group] : null;
                 return CreateRow(window.DisplayKey, window, settings, groupLabel);
             }).ToArray();
     }
 
-    private int WindowOrder(string key) => (Id, key) switch
+    internal static string? GroupKey(string key) => key switch
+    {
+        "QuotaGeminiFiveHour" or "QuotaGeminiWeekly" => "GeminiGroup",
+        "QuotaPartnerFiveHour" or "QuotaPartnerWeekly" => "PartnerGroup",
+        _ => null
+    };
+
+    internal static int WindowOrder(ProviderId provider, string key) => (provider, key) switch
     {
         (ProviderId.Antigravity, "QuotaGeminiFiveHour") => 0,
         (ProviderId.Antigravity, "QuotaGeminiWeekly") => 1,

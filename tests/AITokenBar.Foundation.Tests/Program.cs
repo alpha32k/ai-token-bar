@@ -10,7 +10,8 @@ internal static class Program
             .Concat(NotchPresentationTests.Cases).Concat(PhaseTwoRegressionTests.Cases)
             .Concat(ProviderContractTests.Cases).Concat(StatuslinePipeTests.Cases)
             .Concat(StatuslineCallbackTests.Cases).Concat(CodexStdioTests.Cases)
-            .Concat(UpdateTests.Cases).Concat(RuntimeTests.Cases).Concat(DiagnosticTests.Cases).ToArray();
+            .Concat(UpdateTests.Cases).Concat(UpdateRecoveryTests.Cases).Concat(RuntimeTests.Cases).Concat(DiagnosticTests.Cases)
+            .Concat(RuntimeWindowsTests.Cases).ToArray();
         var failures = 0;
         foreach (var (name, test) in cases)
         {

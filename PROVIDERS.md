@@ -44,6 +44,8 @@ The offline Codex reader aborts on any `account/updated` notification. Installed
 
 Local pipe receive time records local arrival. A callback can be repeated or arrive late, so that timestamp alone cannot establish upstream freshness, ordering across provider sessions, or account ownership.
 
+The standalone bridge was exercised with synthetic JSON in actual Windows PowerShell, Git Bash and Command Prompt processes. For Command Prompt the harness uses `/d /v:off /c`. The command builder accepts a fixed local path form with a conservative character set and the expected bridge filename. Installation ownership and provider-controlled command flags and output still require their own verification before writing a live setting. [Claude Code Windows Statusline](https://code.claude.com/docs/en/statusline#windows-configuration), [Antigravity CLI Statusline](https://antigravity.google/docs/cli/statusline/), [Windows command quoting](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd)
+
 ### Actions before live GUI acceptance
 
 - **Codex.** Obtain an official answer covering whether a new free local open-source quota monitor may reuse the user's existing Codex-managed sign-in for `account/rateLimits/read`, with the app handling no credentials, and how the app can invalidate its quota on an external account switch. The protocol and installation evidence do not answer these questions. [App Server authentication](https://learn.chatgpt.com/docs/app-server#auth-endpoints)

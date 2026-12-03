@@ -17,10 +17,19 @@ public static class UpdateManifestVerifier
         ReadOnlySpan<byte> pinnedPublicKey, string expectedVersion, string installedVersion)
     {
         var installed = UpdateVersion.Parse(installedVersion);
+        if (UpdateVersion.Parse(expectedVersion) is not { IsStable: true } candidate || installed is null ||
+            candidate.CompareStableCandidateTo(installed) <= 0)
+            return null;
+
+        return VerifyInstalled(manifest, signature, pinnedPublicKey, expectedVersion);
+    }
+
+    internal static VerifiedUpdateManifest? VerifyInstalled(ReadOnlySpan<byte> manifest, ReadOnlySpan<byte> signature,
+        ReadOnlySpan<byte> pinnedPublicKey, string expectedVersion)
+    {
         if (manifest.Length is 0 or > UpdateReleaseCatalog.MaximumManifestBytes ||
             signature.Length != UpdateReleaseCatalog.SignatureBytes || pinnedPublicKey.Length is 0 or > 1024 ||
-            UpdateVersion.Parse(expectedVersion) is not { IsStable: true } candidate || installed is null ||
-            candidate.CompareStableCandidateTo(installed) <= 0)
+            UpdateVersion.Parse(expectedVersion) is not { IsStable: true })
             return null;
 
         // Take one bounded copy so the parser receives the bytes checked by the verifier.

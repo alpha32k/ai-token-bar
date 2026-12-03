@@ -113,8 +113,15 @@ The 93 decisions and approved GUI design continue to apply. Keep `v1.0.0` public
 
 - **Phase 3, D61 and D79–88.** The offline Codex stdio flow exchanges the documented handshake and quota request with synthetic streams. The standalone Statusline bridge and the receiving provider support bounded stdin, normalized Windows IPC and cancellation. A pure configuration transform requires consent, declines an existing setting, and removes only a matching owned setting. A live configuration writer, shell coexistence proof and safe account-change evidence remain pending.
 - **Phase 4, D14, D44–47 and D64–66.** The provider scheduler and low-quota notification policy have synthetic coverage. The app records bounded local settings failure codes. Windows notification delivery, lifecycle wiring with active adapters, passive freshness and resource measurements remain open.
-- **Phase 5, D30 and D49–60.** A first-install Inno Setup source and package staging tools are available. Package contents were staged from a self-contained build. Authenticated Inno compiler availability, Setup compilation and clean Windows install/uninstall tests remain pending.
-- **Phase 6, D35–39 and D69–72.** Stable release metadata, canonical signed manifests, asset hash/length verification and update recovery decisions have offline tests. Live GitHub checking, update download and application, persistent transaction recovery, the standalone updater and end-to-end Windows verification remain pending.
+- **Phase 5, D30 and D49–60.** A first-install Inno Setup source and package staging tools are available. Package contents were staged from a self-contained build.
+- **Phase 6, D35–39 and D69–72.** Stable release metadata, canonical signed manifests, asset hash/length verification and update recovery decisions have offline tests.
+
+### Windows validation follow-up
+
+- **Phase 3.** The standalone bridge received synthetic quota samples through Windows PowerShell, Git Bash and Command Prompt using scoped, quoted commands. Provider-managed shell behavior, consented writes, safe account isolation and live GUI verification remain open.
+- **Phase 4.** Resume, reconnect, hover and manual refresh routes are connected to the Windows runtime for authorized adapters. Dispatcher delivery, reconnect deduplication and bilingual low-quota notification formatting have controlled tests. Physical sleep/wake, notification presentation and extended performance checks remain open. See [the measurements](TESTING.md#windows-validation-follow-up).
+- **Phase 5.** The first-install prototype compiled with the authenticated Inno Setup 7.1.1 x64 compiler. A non-elevated temporary-path install and uninstall verified the default shortcuts and per-user entry. The clean offline supported OS matrix, interactive wizard and update/cleanup acceptance remain open.
+- **Phase 6.** Signed fixture packages exercised the durable journal, active-package switch, health-based rollback and recovery after reopening the store. The standalone updater builds and exits with an explicit unavailable result pending the deployment contract and production trust pin. Full update activation still requires independently verified installed binaries, trusted launch, local health acknowledgment and compatible settings rollback.
 
 ## Scope guard
 

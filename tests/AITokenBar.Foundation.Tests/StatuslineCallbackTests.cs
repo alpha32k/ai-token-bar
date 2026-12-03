@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using AITokenBar.Core.Providers;
@@ -17,7 +18,9 @@ internal static class StatuslineCallbackTests
         (nameof(CallbackOnlyAcceptsPassiveProviders), CallbackOnlyAcceptsPassiveProviders),
         (nameof(PassiveProviderStopsAndRotatesChannel), PassiveProviderStopsAndRotatesChannel),
         (nameof(StatuslineConfigurationPreservesOtherSettings), StatuslineConfigurationPreservesOtherSettings),
-        (nameof(StatuslineConfigurationDeclinesConflict), StatuslineConfigurationDeclinesConflict)
+        (nameof(StatuslineConfigurationDeclinesConflict), StatuslineConfigurationDeclinesConflict),
+        (nameof(WindowsCommandsAreScopedAndQuoted), WindowsCommandsAreScopedAndQuoted),
+        (nameof(WindowsShellsForwardRealBridgeStdin), WindowsShellsForwardRealBridgeStdin)
     ];
 
     private static async Task CallbackForwardsOnlyAllowedQuota()
@@ -120,6 +123,97 @@ internal static class StatuslineCallbackTests
         Assert.True(StatuslineConfiguration.Remove("""{"statusLine":{"command":"replacement"}}"""u8.ToArray(),
             created.OwnedSetting) is null);
         return Task.CompletedTask;
+    }
+
+    private static Task WindowsCommandsAreScopedAndQuoted()
+    {
+        var channel = Guid.ParseExact("0123456789abcdef0123456789abcdef", "N");
+        const string bridge = @"C:\AI Token Bar\AITokenBar.StatuslineBridge.exe";
+        Assert.Equal($""" "C:/AI Token Bar/AITokenBar.StatuslineBridge.exe" claude {channel:N} """.Trim(),
+            StatuslineWindowsCommand.Create(ProviderId.ClaudeCode, StatuslineShell.GitBash, bridge, channel));
+        Assert.Equal($"""& 'C:/AI Token Bar/AITokenBar.StatuslineBridge.exe' claude {channel:N}""",
+            StatuslineWindowsCommand.Create(ProviderId.ClaudeCode, StatuslineShell.PowerShell, bridge, channel));
+        Assert.Equal($""" "C:\AI Token Bar\AITokenBar.StatuslineBridge.exe" antigravity {channel:N} """.Trim(),
+            StatuslineWindowsCommand.Create(ProviderId.Antigravity, StatuslineShell.CommandPrompt, bridge, channel));
+
+        foreach (var invalid in new[] { @"C:\%TEMP%\AITokenBar.StatuslineBridge.exe",
+            @"C:\AI & Bar\AITokenBar.StatuslineBridge.exe", @"C:\AI (Test)\AITokenBar.StatuslineBridge.exe",
+            @"\\server\app\AITokenBar.StatuslineBridge.exe", @"C:\app\..\AITokenBar.StatuslineBridge.exe",
+            @"C:\app\not-the-bridge.exe", @"C:AITokenBar.StatuslineBridge.exe" })
+        {
+            Assert.True(StatuslineWindowsCommand.Create(ProviderId.Antigravity, StatuslineShell.CommandPrompt,
+                invalid, channel) is null);
+        }
+        Assert.True(StatuslineWindowsCommand.Create(ProviderId.Codex, StatuslineShell.PowerShell, bridge, channel) is null);
+        Assert.True(StatuslineWindowsCommand.Create(ProviderId.Antigravity, StatuslineShell.PowerShell, bridge, channel)
+            is null);
+        return Task.CompletedTask;
+    }
+
+    private static async Task WindowsShellsForwardRealBridgeStdin()
+    {
+        var bridge = Path.Combine(AppContext.BaseDirectory, "AITokenBar.StatuslineBridge.exe");
+        Assert.True(File.Exists(bridge));
+        var system = Environment.SystemDirectory;
+        await Run(ProviderId.Antigravity, StatuslineShell.CommandPrompt, Path.Combine(system, "cmd.exe"),
+            "/d /v:off /c ", """{"quota":{"gemini-weekly":{"remaining_fraction":0.5}}}""");
+        await Run(ProviderId.ClaudeCode, StatuslineShell.PowerShell,
+            Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoProfile -NonInteractive -Command ", """{"rate_limits":{"five_hour":{"used_percentage":50}}}""");
+        if (Environment.GetEnvironmentVariable("AITOKENBAR_TEST_GIT_BASH") is { Length: > 0 } bash)
+        {
+            await Run(ProviderId.ClaudeCode, StatuslineShell.GitBash, bash,
+                "", """{"rate_limits":{"five_hour":{"used_percentage":50}}}""");
+        }
+
+        async Task Run(ProviderId provider, StatuslineShell shell, string executable, string prefix, string payload)
+        {
+            var channel = Guid.NewGuid();
+            using var listener = LocalStatuslinePipe.Listen(channel);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var command = StatuslineWindowsCommand.Create(provider, shell, bridge, channel);
+            Assert.True(command is not null);
+            var receive = listener.ReceiveAsync(provider, Clock, deadline.Token);
+            var info = new ProcessStartInfo(executable)
+            {
+                Arguments = prefix + command,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardInputEncoding = new UTF8Encoding(false)
+            };
+            if (shell == StatuslineShell.GitBash)
+            {
+                info.Arguments = string.Empty;
+                info.ArgumentList.Add("--noprofile");
+                info.ArgumentList.Add("--norc");
+                info.ArgumentList.Add("-c");
+                info.ArgumentList.Add(command!);
+            }
+            var runtime = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+            info.Environment["DOTNET_ROOT_X64"] = Path.GetFullPath(Path.Combine(runtime, "..", "..", ".."));
+            using var process = Process.Start(info)!;
+            try
+            {
+                await process.StandardInput.WriteAsync(payload.AsMemory(), deadline.Token);
+                process.StandardInput.Close();
+                await process.WaitForExitAsync(deadline.Token);
+                Assert.Equal(0, process.ExitCode);
+                Assert.Equal(string.Empty, await process.StandardOutput.ReadToEndAsync(deadline.Token));
+                Assert.Equal(string.Empty, await process.StandardError.ReadToEndAsync(deadline.Token));
+                Assert.Equal<double?>(50, (await receive)!.Windows.Single().RemainingPercent);
+            }
+            finally
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+                deadline.Cancel();
+                try { await receive; }
+                catch (OperationCanceledException) when (deadline.IsCancellationRequested) { }
+            }
+        }
     }
 
     private sealed class FixedClock : TimeProvider

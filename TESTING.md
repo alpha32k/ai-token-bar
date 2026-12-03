@@ -78,6 +78,21 @@ On 2026-12-03 the experimental Windows host built Release with `--artifacts-path
 | 5 | `pwsh -NoProfile -File installer/Test-Package.ps1` passed 9/9 cases. A self-contained .NET Desktop 10.0.15 app publish was staged with 476 explicit file entries and the corresponding SHA-256 checks. Inno Setup compilation and interactive installation are pending. |
 | 6 | Thirteen offline cases cover stable release selection, exact manifest and asset validation, replay and altered-asset rejection, cancellation, health-before-commit and rollback/recovery decisions. Signature tests use in-memory test keys. |
 
+### Windows validation follow-up
+
+The experimental Windows 10 Pro 22H2 host built the Release solution using .NET SDK 10.0.404 with 0 warnings and 0 errors. The automated suite passed 122/122 with the installed Git Bash branch enabled. The shell test starts the actual bridge on synthetic stdin and checks quiet exit and normalized receipt. Four runtime tests exercise queued UI delivery, localized alert content, resume/reconnect deduplication and shutdown. Eleven update recovery tests exercise signed test archives in temporary roots, including simulated startup failure, concurrent recovery, a changed rollback copy and interrupted activation. Actual provider data, OS sleep/wake, notification display, and activation of an installed update are pending.
+
+| Measurement | Experimental Windows result |
+|---|---|
+| Process start to first visible collapsed notch | 941 ms, one launch with the top-edge 120 × 24 notch reported by Windows UI Automation |
+| Collapsed idle | 15.22 s, 0.0% of one logical processor, 106.31 MiB mean working set, 53.72 MiB mean private bytes, handles 629 → 626 |
+| Expanded panel | 10.16 s after opening via Windows UI Automation, 4.0% of one logical processor, 123.99 MiB mean working set, 63.47 MiB mean private bytes, handles 662 → 657 |
+| Network and exit | One idle endpoint sample returned zero TCP endpoints. The measured process exited with code 0. |
+
+Memory was sampled every 500 ms. Collapsed idle met the CPU target in this run, while its working set exceeded the 100 MiB reference ceiling and private bytes were within the reference range. The app ran without live provider activity. Extended measurements and supported Windows builds remain pending.
+
+The verified Pyrsys B.V. portable Inno Setup compiler reported 7.1.1. The x64 prototype compiled locally. The temporary-path silent Turkish install and uninstall both exited with code 0. A second run in English used a freshly compiled setup from the current self-contained application and matched the installed application DLL against its published SHA-256. Both runs confirmed the bundled runtime, application files, per-user uninstall registration and both default shortcuts, then verified removal of those entries. The current local Setup SHA-256 is `9575200c7c3fcb84fa73726677f7c2571b7af373f85c6a02014abedbe38cb2dd`. These tests ran on the existing Windows host. Clean offline installation without a preinstalled runtime, the interactive wizard, the removal-choice matrix and installed update activation remain pending.
+
 ## Automated coverage
 
 | Area | Required cases |

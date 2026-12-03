@@ -39,6 +39,9 @@
   <data name="Startup" xml:space="preserve"><value>Run on Windows startup</value></data>
   <data name="StartupSetup" xml:space="preserve"><value>Windows startup registration takes effect after installation.</value></data>
   <data name="LowQuota" xml:space="preserve"><value>Low quota notifications</value></data>
+  <data name="LowQuotaNoticeTitle" xml:space="preserve"><value>Low quota</value></data>
+  <data name="LowQuotaNoticeMessage" xml:space="preserve"><value>{0} · {1} · {2} remaining</value></data>
+  <data name="QuotaNoticeGroup" xml:space="preserve"><value>{0} {1}</value></data>
   <data name="Threshold" xml:space="preserve"><value>Notification threshold</value></data>
   <data name="RememberSections" xml:space="preserve"><value>Remember expanded sections</value></data>
   <data name="Animations" xml:space="preserve"><value>Interface animations</value></data>
