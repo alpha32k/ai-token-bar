@@ -22,6 +22,13 @@ Once authorized, implement one ROADMAP phase at a time. For each phase: identify
 
 Use small focused classes and interfaces, cancellation tokens, deterministic clocks in tests, bounded inputs, structured error categories and atomic settings writes. Do not overengineer with microservices or plugins. Prefer built-in framework features; justify external packages, pin versions and audit licenses/security. Keep generated files and secrets out of version control. Build documentation, code and fixtures in separate concerns; no real customer data in tests. Test both languages, themes and DPI. Report when Windows-only tests cannot be run.
 
+## Provider data and Git publication
+
+- Keep provider sign-in, OAuth and session management within the provider's official infrastructure. AI Token Bar processes only the allowlisted quota fields needed for display, in memory. Discard the remaining upstream input promptly.
+- Keep personal account and session links, account identifiers, email addresses, API keys, access and OAuth tokens, session cookies, real quota values, raw API responses, personal machine paths, identifying machine information, credentials, signing private keys and passphrases out of source, tests, logs, documentation, Git and GitHub. Use exclusively synthetic, anonymous test data. Record live test outcomes as pass/fail and retain only non-identifying evidence such as a supported version or a public schema field.
+- Before every Git commit and again before every push, inspect outgoing paths and changes and scan their contents and the relevant Git history. Include staged files, outgoing commits, commit messages and metadata, and earlier versions reachable through local refs and the intended remote branch. Check for every prohibited data category, including material that a credential-pattern scanner cannot recognize. Check that local SDKs, generated outputs, raw captures and key files are excluded.
+- Stop the commit or push when a match is suspicious or screening is incomplete. Notify the maintainer using only the category and a safe location reference. Keep matched text and identifying paths out of tool output, logs and chat. Resume publication only after investigating the finding and verifying the corrected changes and relevant history. Follow [SECURITY.md](SECURITY.md#repository-publication-and-sensitive-data).
+
 ## Definition of done
 
 Feature matches its decision IDs; no unintended behavior changes; tests and manual evidence recorded; privacy/security reviewed; docs and localization synchronized. Release is a separate explicit maintainer action after TESTING.md gates.

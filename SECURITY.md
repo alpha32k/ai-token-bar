@@ -33,6 +33,16 @@ No raw exception payloads, upstream JSON, command lines with sensitive arguments
 | Corrupt settings or interrupted upgrade | Atomic writes, validated backup, transaction journal and crash recovery; never discard last known good prematurely |
 | Dependency compromise | Minimal packages, pin versions, review licenses/security and CI permissions, verify downloaded tools |
 
+## Repository publication and sensitive data
+
+Provider authentication remains within each provider's official infrastructure. AI Token Bar reads only the necessary allowlisted quota fields and keeps normalized values in RAM. Drop other fields after bounded parsing. Use exclusively synthetic, anonymous data in automated tests and examples.
+
+Exclude personal account links and session URLs, API keys, access tokens, OAuth tokens, session cookies, email addresses, account identifiers, real quota values, raw API responses, personal machine paths or identifying machine information, credentials, private signing keys and passphrases from source, tests, logs, documentation, Git and GitHub. Record only non-identifying live test evidence, such as pass/fail, the provider version and supported quota field names.
+
+1. Before each commit, inspect the staged file inventory, paths, diff and complete contents of staged files. Scan existing local history, including earlier file versions, commit messages and commit metadata. Before each push, repeat the check for the exact commits and files to be transferred and the relevant local and remote branch history. Verify ignore rules and tracked paths for local SDKs, generated files, key material and captured provider data.
+2. Use secret-pattern checks and manual review together. Review context for private URLs, identifying metadata and real quota data that may have no recognizable credential format. Keep scanner output to categories, counts and safe location references. If a path is itself sensitive, report a sanitized reference.
+3. Stop the commit or push on a suspicious match or an incomplete scan. Notify the maintainer without quoting, printing or sending the matched value. Investigate and recheck both the outgoing changes and relevant history before resuming. Coordinate any history remediation with the maintainer.
+
 ## Trust and consent
 
 Explain configuration changes before connection and keep existing Statusline behavior. Only the documented Statusline setting may be modified with consent, as explicitly approved later in D83–84; no other provider data is changed. Disconnect and uninstall clean up only app-owned configuration if it still matches expected state; otherwise preserve changes and explain conflict. Do not edit real user settings in automated test suites. For account changes, use safe documented signals only; do not use identifiers that violate privacy to infer a change. If safe isolation is impossible, block release or obtain a new decision.
