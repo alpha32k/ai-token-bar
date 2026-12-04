@@ -1,0 +1,136 @@
+name: Windows build and unsigned release preparation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          architecture: x64
+          check-latest: false
+          global-json-file: global.json
+          skip-lts-prepass: true
+
+      - name: Build and run Windows tests
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet --version
+          dotnet build AITokenBar.slnx --configuration Release --no-incremental
+          dotnet build tools/AITokenBar.ReleaseSigning --configuration Release --no-incremental
+          $env:AITOKENBAR_TEST_GIT_BASH = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (!(Test-Path -LiteralPath $env:AITOKENBAR_TEST_GIT_BASH -PathType Leaf)) {
+            throw 'Git Bash is required for the Windows Statusline test.'
+          }
+          dotnet run --project tests/AITokenBar.Foundation.Tests --configuration Release --no-build
+          dotnet run --project tools/AITokenBar.ReleaseSigning -c Release --no-build -- self-test
+          ./installer/Test-Package.ps1
+          ./tests/AITokenBar.UpdateIntegration.Tests/Run.ps1 -DotNet (Get-Command dotnet -CommandType Application).Source
+
+      - name: Publish application for packaging
+        if: github.repository == 'alpha32k/ai-token-bar' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        id: publish
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $appProject = 'src/AITokenBar.App/AITokenBar.App.csproj'
+          $version = (dotnet msbuild $appProject -nologo -getProperty:Version).Trim()
+          if ($version -cnotmatch '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z' -or
+              $version.Length -gt 128 -or $env:GITHUB_REF_NAME -cne "v$version") {
+            throw 'The release tag must match the stable application version.'
+          }
+
+          $runtimeVersion = '10.0.15'
+          $root = Join-Path $env:RUNNER_TEMP "aitokenbar-$([Guid]::NewGuid().ToString('N'))"
+          $publishDirectory = Join-Path $root 'publish'
+          $env:NUGET_PACKAGES = Join-Path $root 'packages'
+          dotnet publish $appProject --configuration Release --runtime win-x64 --self-contained true `
+            "-p:RuntimeFrameworkVersion=$runtimeVersion" --output $publishDirectory
+
+          Copy-Item -LiteralPath LICENSE -Destination (Join-Path $publishDirectory 'LICENSE.txt')
+          $core = Join-Path $env:NUGET_PACKAGES "microsoft.netcore.app.runtime.win-x64/$runtimeVersion"
+          $desktop = Join-Path $env:NUGET_PACKAGES "microsoft.windowsdesktop.app.runtime.win-x64/$runtimeVersion"
+          $notices = @(
+            Get-Content -LiteralPath (Join-Path $core 'LICENSE.TXT') -Raw
+            Get-Content -LiteralPath (Join-Path $core 'THIRD-PARTY-NOTICES.TXT') -Raw
+            Get-Content -LiteralPath (Join-Path $desktop 'LICENSE') -Raw
+          )
+          [IO.File]::WriteAllText((Join-Path $publishDirectory 'THIRD-PARTY-NOTICES.txt'), ($notices -join "`n`n"))
+          @("root=$root", "version=$version") | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+
+      - name: Prepare unsigned release files
+        if: github.repository == 'alpha32k/ai-token-bar' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        id: package
+        env:
+          PACKAGE_ROOT: ${{ steps.publish.outputs.root }}
+          PACKAGE_VERSION: ${{ steps.publish.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $compilerInstaller = Join-Path $env:PACKAGE_ROOT 'innosetup-7.1.1-x64.exe'
+          $compilerUrl = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest -Uri $compilerUrl -OutFile $compilerInstaller -TimeoutSec 120
+          $expectedHash = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+          if ((Get-FileHash -LiteralPath $compilerInstaller -Algorithm SHA256).Hash -ne $expectedHash) {
+            throw 'The Inno Setup download does not match the pinned SHA-256.'
+          }
+          $signature = Get-AuthenticodeSignature -LiteralPath $compilerInstaller
+          $publisher = $signature.SignerCertificate?.GetNameInfo('SimpleName', $false)
+          if ($signature.Status -ne 'Valid' -or $publisher -ne 'Pyrsys B.V.') {
+            throw 'The Inno Setup download is not signed by the expected trusted publisher.'
+          }
+          $compilerDirectory = Join-Path $env:PACKAGE_ROOT 'compiler'
+          $bootstrap = Start-Process -FilePath $compilerInstaller -ArgumentList @(
+            '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$compilerDirectory`""
+          ) -WindowStyle Hidden -PassThru -Wait
+          if ($bootstrap.ExitCode -ne 0) { throw 'Installing the portable Inno Setup compiler failed.' }
+
+          $stagedDirectory = Join-Path $env:PACKAGE_ROOT 'staged'
+          ./installer/New-Package.ps1 -PublishDirectory (Join-Path $env:PACKAGE_ROOT 'publish') `
+            -OutputDirectory $stagedDirectory -AppVersion $env:PACKAGE_VERSION `
+            -CompilerPath (Join-Path $compilerDirectory 'ISCC.exe')
+
+          $unsignedDirectory = Join-Path $env:PACKAGE_ROOT 'unsigned'
+          New-Item -ItemType Directory -Path $unsignedDirectory | Out-Null
+          $setupPath = Join-Path $unsignedDirectory 'Setup.exe'
+          Copy-Item -LiteralPath (Join-Path $stagedDirectory 'Setup.exe') -Destination $setupPath
+          dotnet run --project tools/AITokenBar.ReleaseSigning -c Release --no-build -- prepare $env:PACKAGE_VERSION $unsignedDirectory
+
+          $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestPath = Join-Path $unsignedDirectory 'manifest.json'
+          $manifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $unsignedDirectory 'SHA256SUMS.txt'), "$setupHash  Setup.exe`n$manifestHash  manifest.json`n")
+          "directory=$unsignedDirectory" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+
+      - name: Upload unsigned workflow artifact
+        if: github.repository == 'alpha32k/ai-token-bar' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-ai-token-bar-${{ steps.publish.outputs.version }}-win-x64
+          path: |
+            ${{ steps.package.outputs.directory }}/Setup.exe
+            ${{ steps.package.outputs.directory }}/manifest.json
+            ${{ steps.package.outputs.directory }}/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

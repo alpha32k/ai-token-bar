@@ -12,7 +12,10 @@ internal enum UpdateRunResult
     ManualRecovery
 }
 
-internal sealed class UpdateRunner(UpdateInstallation installation, byte[] publicKeyPin)
+internal sealed class UpdateProcessUnstoppedException : Exception;
+
+internal sealed class UpdateRunner(UpdateInstallation installation, byte[] publicKeyPin,
+    Func<string, CancellationToken, Task<bool>>? restartPrevious = null)
 {
     private readonly byte[] _pin = publicKeyPin.ToArray();
 
@@ -74,7 +77,26 @@ internal sealed class UpdateRunner(UpdateInstallation installation, byte[] publi
             installation.SetActive(package.Version);
             journal = Advance(journal, UpdateTransactionEvent.CandidateStarted);
 
-            if (!await IsHealthyAsync(package.Version, healthCheck, healthTimeout, cancellation).ConfigureAwait(false))
+            bool healthy;
+            try
+            {
+                healthy = await IsHealthyAsync(package.Version, healthCheck, healthTimeout, cancellation)
+                    .ConfigureAwait(false);
+            }
+            catch (UpdateProcessUnstoppedException)
+            {
+                try
+                {
+                    Advance(journal, UpdateTransactionEvent.CandidateCouldNotStop);
+                }
+                catch (Exception exception) when (IsStorageError(exception))
+                {
+                }
+
+                return UpdateRunResult.ManualRecovery;
+            }
+
+            if (!healthy)
                 return await RestoreAsync(journal, installation.ReadActive()).ConfigureAwait(false);
 
             cancellation.ThrowIfCancellationRequested();
@@ -166,10 +188,18 @@ internal sealed class UpdateRunner(UpdateInstallation installation, byte[] publi
                 installation.SetActive(journal.Previous);
 
             installation.RecordFailure(UpdateVersion.Parse(journal.Candidate)!);
+            if (restartPrevious is not null &&
+                !await IsHealthyAsync(journal.Previous, restartPrevious, TimeSpan.FromSeconds(15), CancellationToken.None)
+                    .ConfigureAwait(false))
+            {
+                Advance(journal, UpdateTransactionEvent.Failed);
+                return UpdateRunResult.ManualRecovery;
+            }
+
             Advance(journal, UpdateTransactionEvent.PreviousVersionRestored);
             return UpdateRunResult.Restored;
         }
-        catch (Exception exception) when (IsStorageError(exception))
+        catch (Exception exception) when (IsStorageError(exception) || exception is UpdateProcessUnstoppedException)
         {
             Advance(journal, UpdateTransactionEvent.Failed);
             return UpdateRunResult.ManualRecovery;
@@ -190,16 +220,37 @@ internal sealed class UpdateRunner(UpdateInstallation installation, byte[] publi
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         deadline.CancelAfter(healthTimeout);
+        var token = deadline.Token;
+        var pending = Task.Run(() => healthCheck(version, token));
         try
         {
-            return await healthCheck(version, deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false);
+            return await pending.WaitAsync(token).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException
-            or Win32Exception or TimeoutException or OperationCanceledException)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            // Give the health monitor a bounded opportunity to stop the candidate before rollback.
+            try
+            {
+                await pending.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                throw new UpdateProcessUnstoppedException();
+            }
+            catch (Exception exception) when (IsHealthFailure(exception))
+            {
+            }
+
+            return false;
+        }
+        catch (Exception exception) when (IsHealthFailure(exception))
         {
             return false;
         }
     }
+
+    private static bool IsHealthFailure(Exception exception) =>
+        exception is IOException or InvalidOperationException or Win32Exception or TimeoutException or OperationCanceledException;
 
     private static bool IsStorageError(Exception exception) =>
         exception is IOException or UnauthorizedAccessException;

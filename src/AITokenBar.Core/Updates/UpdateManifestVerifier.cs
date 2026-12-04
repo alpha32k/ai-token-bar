@@ -12,6 +12,15 @@ public static class UpdateManifestVerifier
     private const string Platform = "windows";
     private const string Architecture = "x64";
 
+    public static byte[] CreateUnsigned(string version, long setupSize, ReadOnlySpan<byte> sha256)
+    {
+        if (UpdateVersion.Parse(version) is not { IsStable: true } ||
+            setupSize is <= 0 or > UpdateReleaseCatalog.MaximumSetupBytes || sha256.Length != 32)
+            throw new ArgumentException("A stable version, bounded setup size and SHA-256 digest are required.");
+
+        return WriteCanonical(version, setupSize, Convert.ToHexStringLower(sha256)).WrittenSpan.ToArray();
+    }
+
     // The caller supplies the SubjectPublicKeyInfo pin bundled by the installed verifier.
     public static VerifiedUpdateManifest? Verify(ReadOnlySpan<byte> manifest, ReadOnlySpan<byte> signature,
         ReadOnlySpan<byte> pinnedPublicKey, string expectedVersion, string installedVersion)

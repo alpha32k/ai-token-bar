@@ -40,6 +40,7 @@ public partial class NotchWindow : Window
     private bool reanchoringPopup;
     private bool keyboardNavigation;
     private bool panelShown;
+    private SettingsPanel? settingsView;
 
     public NotchWindow(NotchViewModel model)
     {
@@ -49,10 +50,6 @@ public partial class NotchWindow : Window
         InitializeComponent();
         DataContext = model;
         SettingsOverlay.CustomPopupPlacementCallback = PlaceSettings;
-        SettingsView.ExitRequested += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
-        SettingsView.ConnectionRequested += (_, _) => CloseSettings();
-        SettingsView.OutsideDropdownPressed += OutsideDropdownPressed;
-        SettingsView.PreviewKeyDown += MainKeyDown;
         hoverTimer = new DispatcherTimer(DispatcherPriority.Input, Dispatcher);
         hoverTimer.Tick += FinishHover;
         interaction.SetHidden(model.Settings.NotchHidden);
@@ -176,7 +173,7 @@ public partial class NotchWindow : Window
 
     private void PointerBoundary(object sender, MouseEventArgs e) => QueueHover();
 
-    private bool InteractionHeld => IsMouseOver || SettingsView.IsMouseOver || SettingsView.IsDropdownOpen
+    private bool InteractionHeld => IsMouseOver || settingsView is { IsMouseOver: true } or { IsDropdownOpen: true }
         || keyboardNavigation && IsKeyboardFocusWithin
         || interaction.IsExpanded && (model.ConsentProvider is not null || model.UpdateState == UpdateVisualState.Confirming);
 
@@ -214,7 +211,7 @@ public partial class NotchWindow : Window
     {
         if (!interaction.IsSettingsOpen)
         {
-            SettingsView.CloseDropdown();
+            settingsView?.CloseDropdown();
             SettingsOverlay.IsOpen = false;
         }
 
@@ -234,15 +231,19 @@ public partial class NotchWindow : Window
         var expandedWidth = Math.Min(PanelWidth, maxWidth);
         PanelContent.Width = Math.Max(1, expandedWidth - 2);
         PanelScroll.MaxHeight = Math.Max(1, maxHeight - 42);
-        SettingsView.Width = Math.Min(320, expandedWidth - 12);
-        SettingsView.MaxHeight = Math.Max(1, maxHeight - 48);
+        if (settingsView is { } settings)
+        {
+            settings.Width = Math.Min(320, expandedWidth - 12);
+            settings.MaxHeight = Math.Max(1, maxHeight - 48);
+        }
 
         var expanded = interaction.IsExpanded;
         var opened = expanded && !panelShown;
         panelShown = expanded;
         PanelContent.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         NotchGrip.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
-        PanelContent.Measure(new Size(PanelContent.Width, double.PositiveInfinity));
+        if (expanded)
+            PanelContent.Measure(new Size(PanelContent.Width, double.PositiveInfinity));
         var height = expanded ? Math.Min(maxHeight, Math.Max(NotchHeight, Math.Ceiling(PanelContent.DesiredSize.Height + 1))) : NotchHeight;
         var width = expanded ? expandedWidth : NotchWidth;
         var animated = IsVisible && animate && model.Settings.AnimationEnabled && !interaction.IsDragging;
@@ -306,11 +307,11 @@ public partial class NotchWindow : Window
     private void ReanchorSettings()
     {
         popupMoveQueued = false;
-        if (!interaction.IsSettingsOpen || !SettingsOverlay.IsOpen || allowClose)
+        if (!interaction.IsSettingsOpen || !SettingsOverlay.IsOpen || allowClose || settingsView is not { } settings)
             return;
 
-        SettingsView.CloseDropdown();
-        var focused = SettingsView.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
+        settings.CloseDropdown();
+        var focused = settings.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
         // WPF does not move an open popup when its placement target's window moves.
         reanchoringPopup = true;
         try
@@ -338,7 +339,7 @@ public partial class NotchWindow : Window
     private void MainPointerDown(object sender, MouseButtonEventArgs e)
     {
         keyboardNavigation = false;
-        if (interaction.IsSettingsOpen && !SettingsButton.IsMouseOver && !SettingsView.IsMouseOver)
+        if (interaction.IsSettingsOpen && !SettingsButton.IsMouseOver && settingsView?.IsMouseOver != true)
             CloseSettings();
         else
             QueueHover();
@@ -355,12 +356,13 @@ public partial class NotchWindow : Window
 
     private void OutsideDropdownPressed(object? sender, MouseButtonEventArgs e)
     {
-        if (!interaction.IsSettingsOpen || !SettingsView.IsVisible || PresentationSource.FromVisual(SettingsView) is null)
+        if (!interaction.IsSettingsOpen || settingsView is not { IsVisible: true } settings ||
+            PresentationSource.FromVisual(settings) is null)
             return;
 
         var cursor = Forms.Cursor.Position;
-        var point = SettingsView.PointFromScreen(new Point(cursor.X, cursor.Y));
-        if (new Rect(SettingsView.RenderSize).Contains(point))
+        var point = settings.PointFromScreen(new Point(cursor.X, cursor.Y));
+        if (new Rect(settings.RenderSize).Contains(point))
             return;
 
         e.Handled = true;
@@ -372,8 +374,8 @@ public partial class NotchWindow : Window
         keyboardNavigation = true;
         if (e.Key == Key.Escape && interaction.IsSettingsOpen)
         {
-            if (SettingsView.IsDropdownOpen)
-                SettingsView.CloseDropdown();
+            if (settingsView is { IsDropdownOpen: true } settings)
+                settings.CloseDropdown();
             else
                 CloseSettings(restoreKeyboardFocus: true);
             e.Handled = true;
@@ -409,6 +411,15 @@ public partial class NotchWindow : Window
 
     private void OpenSettings()
     {
+        if (settingsView is null)
+        {
+            settingsView = new SettingsPanel { DataContext = model };
+            settingsView.ExitRequested += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
+            settingsView.ConnectionRequested += (_, _) => CloseSettings();
+            settingsView.OutsideDropdownPressed += OutsideDropdownPressed;
+            settingsView.PreviewKeyDown += MainKeyDown;
+            SettingsOverlay.Child = settingsView;
+        }
         interaction.OpenSettings();
         ApplyInteraction(animate: false);
         if (!IsActive)
@@ -420,7 +431,7 @@ public partial class NotchWindow : Window
     private void QueueSettingsFocus() => Dispatcher.BeginInvoke(() =>
     {
         if (SettingsOverlay.IsOpen && !allowClose)
-            SettingsView.FocusFirstControl();
+            settingsView?.FocusFirstControl();
     }, DispatcherPriority.Input);
 
     private void SettingsOverlayClosed(object? sender, EventArgs e)

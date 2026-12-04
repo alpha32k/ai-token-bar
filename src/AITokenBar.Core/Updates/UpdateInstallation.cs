@@ -79,16 +79,37 @@ internal sealed class UpdateInstallation : IDisposable
 
     internal async Task<bool> VerifyVersionAsync(string version, byte[] pin, CancellationToken cancellation = default)
     {
+        using var setup = await OpenVerifiedSetupAsync(version, pin, cancellation).ConfigureAwait(false);
+        return setup is not null;
+    }
+
+    internal async Task<FileStream?> OpenVerifiedSetupAsync(string version, byte[] pin,
+        CancellationToken cancellation = default)
+    {
         var path = VersionDirectory(version);
         RequireDirectory(path);
         var manifest = ReadBounded(Path.Combine(path, ManifestName), UpdateReleaseCatalog.MaximumManifestBytes);
         var signature = ReadBounded(Path.Combine(path, SignatureName), UpdateReleaseCatalog.SignatureBytes);
         var verified = UpdateManifestVerifier.VerifyInstalled(manifest, signature, pin, version);
         if (verified is null)
-            return false;
+            return null;
 
-        using var setup = OpenRead(AssetPath(version));
-        return await verified.VerifySetupAsync(setup, cancellation).ConfigureAwait(false);
+        var setup = OpenRead(AssetPath(version));
+        var valid = false;
+        try
+        {
+            if (!await verified.VerifySetupAsync(setup, cancellation).ConfigureAwait(false))
+                return null;
+
+            setup.Position = 0;
+            valid = true;
+            return setup;
+        }
+        finally
+        {
+            if (!valid)
+                setup.Dispose();
+        }
     }
 
     internal async Task<bool> StageAsync(UpdatePackage package, byte[] pin, CancellationToken cancellation = default)

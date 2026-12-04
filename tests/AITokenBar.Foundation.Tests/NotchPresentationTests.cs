@@ -162,7 +162,7 @@ internal static class NotchPresentationTests
             var grip = Find<FrameworkElement>(window, "NotchGrip");
             var content = Find<FrameworkElement>(window, "PanelContent");
             var overlay = Find<Popup>(window, "SettingsOverlay");
-            var settings = Find<SettingsPanel>(window, "SettingsView");
+            Assert.True(overlay.Child is null);
             Assert.True(grip.IsVisible && !content.IsVisible && !overlay.IsOpen);
             Assert.True(UIElementAutomationPeer.CreatePeerForElement(grip)?.GetPattern(PatternInterface.Invoke) is not null);
             Assert.True(!overlay.StaysOpen);
@@ -192,6 +192,7 @@ internal static class NotchPresentationTests
                     VisualEvidence.Capture(prefix + "-expanded", surface);
                     window.ShowSettingsFromTray();
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    var settings = overlay.Child as SettingsPanel ?? throw new InvalidOperationException("Settings was not created.");
                     Assert.True(overlay.IsOpen && settings.IsVisible && content.IsVisible);
                     Assert.Equal(model.Strings.Culture.IetfLanguageTag, window.Language.IetfLanguageTag);
                     Assert.Equal(window.Language.IetfLanguageTag, settings.Language.IetfLanguageTag);
@@ -283,9 +284,10 @@ internal static class NotchPresentationTests
 
             window.ShowSettingsFromTray();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            Find<Expander>(settings, "AboutExpander").IsExpanded = true;
-            var repository = settings.FindName("RepositoryLink") as Hyperlink;
-            var issues = settings.FindName("IssuesLink") as Hyperlink;
+            var aboutSettings = overlay.Child as SettingsPanel ?? throw new InvalidOperationException("Settings was not created.");
+            Find<Expander>(aboutSettings, "AboutExpander").IsExpanded = true;
+            var repository = aboutSettings.FindName("RepositoryLink") as Hyperlink;
+            var issues = aboutSettings.FindName("IssuesLink") as Hyperlink;
             Assert.Equal(model.RepositoryUrl, repository?.NavigateUri);
             Assert.Equal(model.IssuesUrl, issues?.NavigateUri);
             overlay.IsOpen = false;

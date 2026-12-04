@@ -8,5 +8,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AITokenBar.Foundation.Tests/AITokenBar.Foundation.Tests.csproj" />
+    <Project Path="tests/AITokenBar.UpdateFixture/AITokenBar.UpdateFixture.csproj" />
+    <Project Path="tests/AITokenBar.UpdateIntegration.Tests/AITokenBar.UpdateIntegration.Tests.csproj" />
   </Folder>
 </Solution>

@@ -123,6 +123,10 @@ The 93 decisions and approved GUI design continue to apply. Keep `v1.0.0` public
 - **Phase 5.** The first-install prototype compiled with the authenticated Inno Setup 7.1.1 x64 compiler. A non-elevated temporary-path install and uninstall verified the default shortcuts and per-user entry. The clean offline supported OS matrix, interactive wizard and update/cleanup acceptance remain open.
 - **Phase 6.** Signed fixture packages exercised the durable journal, active-package switch, health-based rollback and recovery after reopening the store. The standalone updater builds and exits with an explicit unavailable result pending the deployment contract and production trust pin. Full update activation still requires independently verified installed binaries, trusted launch, local health acknowledgment and compatible settings rollback.
 
+### Phase 7 independent preparation
+
+Phase 7 source preparation may proceed alongside open acceptance work. The Windows workflow validates source and stages unsigned assets for a matching stable tag. The local signer uses an interactive passphrase and encrypted offline key custody. Maintainer key generation and public pin provisioning, hosted CI evidence, live quota GUI acceptance, installed-update acceptance and release sign-off remain independent gates.
+
 ## Scope guard
 
 No statistics/history/database, telemetry, external service, user account management, automatic AI messages, forced provider start, dynamic new quota types, plugin loader, elevated process, extra dashboard or unapproved functionality. All source and docs in English; Turkish and English UI. No automatic stable release publication. No silent weakening of decisions to meet a deadline. Alpha/beta may be used for verification but are excluded from stable updates.

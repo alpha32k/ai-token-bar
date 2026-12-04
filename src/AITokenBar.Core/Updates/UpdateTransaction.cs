@@ -21,7 +21,8 @@ public enum UpdateTransactionEvent
     HealthConfirmed,
     Failed,
     Interrupted,
-    PreviousVersionRestored
+    PreviousVersionRestored,
+    CandidateCouldNotStop
 }
 
 public static class UpdateTransaction
@@ -46,6 +47,8 @@ public static class UpdateTransaction
             (UpdateTransactionStage.Restoring, UpdateTransactionEvent.PreviousVersionRestored) =>
                 UpdateTransactionStage.Restored,
             (UpdateTransactionStage.Restoring, UpdateTransactionEvent.Failed) => UpdateTransactionStage.RecoveryRequired,
+            (UpdateTransactionStage.AwaitingHealth, UpdateTransactionEvent.CandidateCouldNotStop) =>
+                UpdateTransactionStage.RecoveryRequired,
             _ => null
         };
 }

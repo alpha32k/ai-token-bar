@@ -7,3 +7,7 @@ artifacts/
 .ai-token-bar-sdk.rar
 *.user
 *.suo
+*.p8
+*.pem
+*.pfx
+*.key

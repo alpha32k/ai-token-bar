@@ -7,6 +7,7 @@ AppVersion={#PackageVersion}
 AppPublisher=alpha32k
 DefaultDirName={localappdata}\Programs\AITokenBar
 DisableDirPage=no
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableReadyPage=yes

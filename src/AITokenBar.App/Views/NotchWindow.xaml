@@ -1,7 +1,6 @@
 <Window x:Class="AITokenBar.App.Views.NotchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:AITokenBar.App.Views"
         xmlns:models="clr-namespace:AITokenBar.App.ViewModels"
         Title="{Binding Strings[Title]}" Language="{Binding Strings.Language}" Width="120" Height="24"
         WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
@@ -236,9 +235,7 @@
         </ScrollViewer>
       </DockPanel>
       <Popup x:Name="SettingsOverlay" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Custom"
-             AllowsTransparency="True" PopupAnimation="None" StaysOpen="False" Closed="SettingsOverlayClosed">
-        <local:SettingsPanel x:Name="SettingsView" DataContext="{Binding PlacementTarget.DataContext, ElementName=SettingsOverlay}" />
-      </Popup>
+             AllowsTransparency="True" PopupAnimation="None" StaysOpen="False" Closed="SettingsOverlayClosed" />
     </Grid>
   </Border>
 </Window>

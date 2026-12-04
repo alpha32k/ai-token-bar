@@ -93,6 +93,22 @@ Memory was sampled every 500 ms. Collapsed idle met the CPU target in this run, 
 
 The verified Pyrsys B.V. portable Inno Setup compiler reported 7.1.1. The x64 prototype compiled locally. The temporary-path silent Turkish install and uninstall both exited with code 0. A second run in English used a freshly compiled setup from the current self-contained application and matched the installed application DLL against its published SHA-256. Both runs confirmed the bundled runtime, application files, per-user uninstall registration and both default shortcuts, then verified removal of those entries. The current local Setup SHA-256 is `9575200c7c3fcb84fa73726677f7c2571b7af373f85c6a02014abedbe38cb2dd`. These tests ran on the existing Windows host. Clean offline installation without a preinstalled runtime, the interactive wizard, the removal-choice matrix and installed update activation remain pending.
 
+### December 4 validation
+
+- Release built with 0 warnings and 0 errors. Foundation passed 123/123 with Git Bash enabled and installer packaging passed 9/9. The visual regression checks cover the settings panel loading on first open, then its existing keyboard, overlay, language and theme behavior.
+- The independent updater process test passed four checks using temporary signed Windows executables. It verified startup and health-based commit, crash recovery with verified previous process startup, durable retry suppression, and timeout cleanup before rollback. The dedicated executable used for these scenarios is a test harness. Production updater activation and installed WPF application recovery remain open.
+- The signing tool passed an encrypted in-memory key round trip, signature and asset verification, and tamper rejection. It declined key output inside the checkout. An unsigned manifest assembly check confirmed stable version enforcement, refusal to overwrite an existing manifest, and cleanup of the temporary file. The workflow was exercised locally with an isolated stable packaging run. Hosted results require a GitHub workflow run.
+- Windows reported `NotifyIcon.BalloonTipShown` for a synthetic notification through the application tray class in the interactive desktop. The host reports S0 Modern Standby and hibernation. Physical sleep/resume and subsequent refresh on a live authorized connection remain open.
+- An instrumented Turkish installer used workspace-owned paths for files, shortcuts and preferences. The installed payload matched 476 expected files. Uninstall refused an altered owned file and a running instance, then removed the restored fixture files and shortcuts while preserving the unrelated sentinel and synthetic preferences. The current Setup built with the authenticated Inno compiler and its English Welcome, Options, Installing and Complete screens were all observed via UI Automation. UI Automation exposed the launch checkbox but did not support toggling it. The probe exited before Finish and separately confirmed removal of its per-user registration and links. Setup preparation used cached .NET Desktop 10.0.15 packs. The clean offline image without an installed .NET runtime, both interactive removal choices, and the official Windows support matrix remain open.
+
+#### Remaining manual Windows verification
+
+On a supported Windows test machine, run the four-page installer in a clean offline Windows profile without the Desktop Runtime. At completion, verify both choices for launching the app, then verify both preference removal choices. On the Windows desktop, verify the notch and notification after a user-initiated sleep and wake. The final provider refresh check requires authorized live adapters.
+
+#### Extended idle measurement
+
+The settings panel now initializes on first opening, and the collapsed window skips measuring the expanded panel. One 301.27 s desktop run sampled the process 150 times at roughly two-second intervals on the experimental Windows 10 Pro 22H2 host. The collapsed notch first appeared after 1,158 ms. Mean working set was 101.86 MiB, with a 110.23 MiB peak, and mean private memory was 52.20 MiB. Average process CPU was 0.078% of one logical processor. Handle counts were 622 at the first sample and 660 at the last. The test process exited with code 0. The earlier 106.31 MiB working-set result was from a shorter run, so the results are not a controlled before-and-after benchmark. This run still exceeds the 100 MiB working-set reference and does not establish an overnight resource trend.
+
 ## Automated coverage
 
 | Area | Required cases |

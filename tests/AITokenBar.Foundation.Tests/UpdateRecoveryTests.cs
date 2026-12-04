@@ -12,6 +12,7 @@ internal static class UpdateRecoveryTests
     [
         (nameof(SignedUpdateCommitsAfterHealth), SignedUpdateCommitsAfterHealth),
         (nameof(FailedHealthRestoresVerifiedPreviousVersion), FailedHealthRestoresVerifiedPreviousVersion),
+        (nameof(UnstoppedCandidateRequiresManualRecovery), UnstoppedCandidateRequiresManualRecovery),
         (nameof(InterruptedActivationRecoversFromDisk), InterruptedActivationRecoversFromDisk),
         (nameof(CorruptRollbackCopyRequiresRecoveryWithoutRepointing), CorruptRollbackCopyRequiresRecoveryWithoutRepointing),
         (nameof(UnsignedPayloadAndUnownedRootAreRejected), UnsignedPayloadAndUnownedRootAreRejected),
@@ -55,11 +56,28 @@ internal static class UpdateRecoveryTests
         var runner = new UpdateRunner(install, fixture.Pin);
         var bundle = fixture.Bundle("2.0.0");
         Assert.Equal(UpdateRunResult.Restored, await runner.ApplyAsync(bundle, false,
-            (_, _) => new TaskCompletionSource<bool>().Task, TimeSpan.FromMilliseconds(50)));
+            async (_, cancellation) =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellation);
+                return false;
+            }, TimeSpan.FromMilliseconds(50)));
         Assert.Equal("1.0.0", install.ReadActive());
         Assert.Equal(UpdateTransactionStage.Restored, install.ReadJournal()!.Stage);
         Assert.Equal(UpdateRunResult.RetryRequired, await runner.ApplyAsync(bundle, false, Healthy, TimeSpan.FromSeconds(1)));
         Assert.Equal(UpdateRunResult.Committed, await runner.ApplyAsync(bundle, true, Healthy, TimeSpan.FromSeconds(1)));
+    }
+
+    private static async Task UnstoppedCandidateRequiresManualRecovery()
+    {
+        using var fixture = new Fixture();
+        await fixture.Seed();
+        using var install = UpdateInstallation.Open(fixture.Path);
+        var runner = new UpdateRunner(install, fixture.Pin, (_, _) => throw new InvalidOperationException("Unexpected restart."));
+        var result = await runner.ApplyAsync(fixture.Bundle("2.0.0"), false,
+            (_, _) => new TaskCompletionSource<bool>().Task, TimeSpan.FromMilliseconds(20));
+        Assert.Equal(UpdateRunResult.ManualRecovery, result);
+        Assert.Equal("2.0.0", install.ReadActive());
+        Assert.Equal(UpdateTransactionStage.RecoveryRequired, install.ReadJournal()!.Stage);
     }
 
     private static async Task InterruptedActivationRecoversFromDisk()

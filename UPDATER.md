@@ -22,7 +22,25 @@ Prototype `Setup.exe`, `manifest.json`, and `manifest.sig`. List any separate up
 
 ## Release workflow
 
-The offline library implements stable selection for bounded GitHub release metadata, signature and asset verification, and recovery decisions. The isolated transaction stores a bounded durable journal and atomically switches a local pointer between signed test packages. Tests verify candidate and rollback packages, reopen recovery, failure tracking, and deadline-based health decisions using in-memory keys and synthetic files. The standalone executable exits with code 78 while the installed layout and production trust pin are unavailable. Production download and execution, installed binary verification, local health acknowledgment, and settings rollback remain open.
+The Windows workflow builds and tests source with read-only repository access. For a matching stable version tag in the official repository, it prepares the unsigned Setup, canonical manifest and checksum file as an Actions artifact. The maintainer owns signing and publication. The normal update feed remains subject to every release gate in ROADMAP.md.
+
+### Local release signing
+
+Use `tools/AITokenBar.ReleaseSigning` with the pinned SDK in a local interactive terminal. Set up a private directory outside any source checkout, synchronization folder or shared directory. Key generation creates an encrypted RSA-3072 PKCS#8 file and a separate public SubjectPublicKeyInfo file. The terminal prompts for the passphrase without echo. Keep the encrypted private file and its encrypted offline backup under maintainer control. Use a strong unique passphrase and keep recovery access separately.
+
+```text
+self-test
+generate <private-key-directory>
+prepare <version> <asset-directory>
+sign <version> <installed-version> <asset-directory> <encrypted-key.p8> <public-key.spki>
+verify <version> <installed-version> <asset-directory> <public-key.spki>
+```
+
+Pass one command at a time after `dotnet run --project tools/AITokenBar.ReleaseSigning -c Release --`. Replace each placeholder with the corresponding value and quote paths that contain spaces. For the verification fingerprint, use `Get-FileHash -Algorithm SHA256 -LiteralPath $publicKeyPath` on the public SPKI file and compare the result on the maintainer's machine before provisioning it.
+
+Run `prepare` only if the selected asset directory still needs its canonical manifest. Download and review the unsigned CI artifact, compare the checksum file, and keep exact asset bytes through signing and upload. Use `verify` to check the detached signature and Setup against the expected public pin and version. The release asset set is `Setup.exe`, `manifest.json` and `manifest.sig`. Provision only the public SPKI pin in both application verifiers after checking the key fingerprint and verifying offline backup recovery. The private key remains local under D77. The self-test creates only an in-memory disposable test key. [Microsoft encrypted PKCS#8 API](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.asymmetricalgorithm.exportencryptedpkcs8privatekey)
+
+The offline library implements stable selection for bounded GitHub release metadata, signature and asset verification, and recovery decisions. The isolated transaction stores a bounded durable journal and atomically switches a local pointer between signed test packages. The Windows process proof signs four disposable fixture executables in memory and starts the verified file while holding it open against write and delete access. It checks the connecting process ID and version, rolls back after a crash or missing health reply, and launches the verified previous fixture. The standalone executable exits with code 78 while the installed layout and production trust pin are unavailable. The installed WPF update transaction, production download and trust provisioning, startup acknowledgment from the real application, settings rollback, and disk and power interruption acceptance remain open.
 
 - Developer pushes authorized source and release tag; GitHub Actions builds, runs tests and prepares offline Setup.exe, checksums and unsigned manifest / release draft. No production private key in CI. Restrict workflow permissions and review dependency changes.
 - Developer downloads/reviews exact build artifacts, runs manual Windows acceptance tests, signs final manifest locally with protected private key and verifies generated signature/digests against final assets. Upload signed assets to draft; verify hashes match; then manually publish only after all required checks pass.
