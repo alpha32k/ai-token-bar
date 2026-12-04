@@ -61,6 +61,14 @@ Verified 2026-12-02 with the isolated .NET SDK 10.0.404 on Windows 10 Pro 22H2 x
 
 No account data, real provider configuration, or model calls were used. See [provider gates](PROVIDERS.md#phase-3-verification-status) for the outstanding live tests.
 
+### Phase 3 provider recheck
+
+On 2026-12-04, the signed Codex executable reported `0.173.0-alpha.4.1` through its version command. Windows signature verification also found a signed Google executable for Antigravity. Product file metadata did not establish its installed version. Claude Code was absent from PATH. No live account or quota requests were made.
+
+The existing `continuation-final` Release test build ran with the installed .NET 10 runtime and passed 124/124 cases, including synthetic Codex stdio and account invalidation, Claude Code quota parsing, and Antigravity bucket mapping. This was a rerun of an existing build. Live GUI acceptance remains pending for each provider.
+
+An independent review checked the Codex documentation and upstream App Server README. It found no documented guarantee that a running stdio client receives invalidation after an external account switch within the same authentication mode and plan. The Codex live gate remains open.
+
 ### Phase 3 installation and Windows IPC follow-up
 
 On the same experimental Windows host, a metadata-only recheck found valid OpenAI and Google signatures for the Codex and Antigravity executables. Claude Code was absent from PATH and the native, WinGet, and npm installation locations checked. No provider process was started.

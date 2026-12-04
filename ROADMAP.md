@@ -99,6 +99,8 @@ The initial Phase 2 build passed 43 automated cases. The re-audit fixed overlay 
 
 Phase 3 offline work includes the bounded callback executable and synthetic stdio/IPC tests. Keep provider activation, live configuration changes and provider-dependent freshness policy gated by the evidence above.
 
+On 2026-12-04, the Windows recheck confirmed the same signed Codex prerelease CLI, found a signed Antigravity executable without a usable product version in file metadata, and found no Claude Code CLI on PATH. The official documentation still leaves the Codex external account-switch gate open. All three live quota comparisons remain pending. The existing Release test build passed 124/124 again. See [the provider recheck](PROVIDERS.md#phase-3-verification-status) and [test evidence](TESTING.md#phase-3-provider-recheck).
+
 ### Independent Phase 4–6 development
 
 | Phase | Work that can proceed independently | Dependencies retained |
