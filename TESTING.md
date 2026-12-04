@@ -126,6 +126,10 @@ On 2026-12-04, a non-elevated Windows 10 Pro 22H2 test exercised four shortcut c
 
 The Windows process update suite passed 4/4 with freshly built executables and signed synthetic packages. It covered a healthy update, restart of the previous version after a candidate crash, retry suppression and stopping an unresponsive candidate before rollback. The installed WPF application's end-to-end update remains open.
 
+#### Visual Studio development
+
+On 2026-12-04, Visual Studio Community 2026 Insiders loaded all eight solution projects on the experimental Windows 10 Pro 22H2 host. Visual Studio MSBuild built Debug and Release using the pinned .NET SDK 10.0.404 without warnings or errors. Both `NotchWindow.xaml` and `SettingsPanel.xaml` opened on the WPF design surface. In Debug, F5 started the x64 app, Break All paused it, and Stop Debugging ended the session. The shared startup profile was selected and also launched the Debug app with F5.
+
 #### Extended idle measurement
 
 The settings panel now initializes on first opening, and the collapsed window skips measuring the expanded panel. One 301.27 s desktop run sampled the process 150 times at roughly two-second intervals on the experimental Windows 10 Pro 22H2 host. The collapsed notch first appeared after 1,158 ms. Mean working set was 101.86 MiB, with a 110.23 MiB peak, and mean private memory was 52.20 MiB. Average process CPU was 0.078% of one logical processor. Handle counts were 622 at the first sample and 660 at the last. The test process exited with code 0. The earlier 106.31 MiB working-set result was from a shorter run, so the results are not a controlled before-and-after benchmark. This run still exceeds the 100 MiB working-set reference and does not establish an overnight resource trend.

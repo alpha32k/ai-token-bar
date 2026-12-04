@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "AI Token Bar",
+    "Projects": [
+      {
+        "Path": "src\\AITokenBar.App\\AITokenBar.App.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

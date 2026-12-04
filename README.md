@@ -14,7 +14,13 @@ Quota values are provider-reported limits, not a universal token counter. The pr
 
 ## Build and test
 
-Use the .NET 10 SDK pinned in `global.json` on x64 Windows. For an extracted SDK, invoke that copy of `dotnet.exe` from this directory.
+Use the .NET 10 SDK pinned in `global.json` on x64 Windows. The resolver checks the SDK installation associated with the host first and can also use an extracted SDK under the ignored `.ai-token-bar-sdk` directory next to the solution. That directory must contain `dotnet.exe` and the SDK folders.
+
+### Visual Studio
+
+Open [AITokenBar.slnx](AITokenBar.slnx) in Visual Studio 2026 with the **.NET desktop development** workload. In the startup profile list, choose **AI Token Bar**, which starts `AITokenBar.App`. Select **Debug** and press **F5**. In Solution Explorer, open `Views/NotchWindow.xaml` or `Views/SettingsPanel.xaml` under `AITokenBar.App` to edit XAML or use the WPF designer. Run the app to see the runtime theme and localized values.
+
+### Command line
 
 ```powershell
 dotnet build AITokenBar.slnx -c Release
