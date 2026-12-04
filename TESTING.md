@@ -71,6 +71,8 @@ An independent review checked the Codex documentation and upstream App Server RE
 
 ### Passive provider runtime verification
 
+The settings panel shows a localized reason for each disabled provider connection. The Windows WPF reference test checks all three disabled buttons in English and Turkish, including the hover setting and UI Automation help text. Enabled synthetic Statusline actions do not show the disabled reason. The Release suite passed 129/129 on 2026-12-04.
+
 On 2026-12-04, a Release build and 129/129 automated cases passed. Three added Windows cases cover the callback parser through real local pipes to the Claude Code and Antigravity cards, rejection across provider channels, failure isolation when a listener cannot acquire its channel, and closing one scope while the other still updates. The independent review identified that clearing the account must also stop its listener. The new disconnection case checks cancellation, removal of the old quota and rejection of late data. Only synthetic input was supplied, and production composition continues to omit unverified adapters. An open pipe and a new receipt timestamp do not establish upstream freshness or account ownership. See the [live pilot acceptance procedure](PROVIDERS.md#live-pilot-acceptance-procedure).
 
 ### Codex offline reconnection

@@ -106,7 +106,8 @@
                             <Setter Property="IsEnabled" Value="True" />
                           </MultiDataTrigger>
                           <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="ToolTip" Value="{Binding DataContext.Strings[ConnectionsUnavailable], RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            <Setter Property="ToolTip" Value="{Binding ConnectionUnavailableReason}" />
+                            <Setter Property="AutomationProperties.HelpText" Value="{Binding ConnectionUnavailableReason}" />
                           </Trigger>
                         </Style.Triggers>
                       </Style>

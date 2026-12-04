@@ -149,6 +149,7 @@ internal static class NotchPresentationTests
     {
         using var paths = new TemporarySettings();
         using var model = await CreateModelAsync(paths, refresh: static _ => { }, connection: static (_, _) => { });
+        using var preview = await CreateModelAsync(paths);
         await model.ApplyAsync(model.Settings with { NotchHidden = true, AnimationEnabled = false });
         var window = new NotchWindow(model);
         var windowClosed = false;
@@ -198,6 +199,7 @@ internal static class NotchPresentationTests
                     Assert.Equal(window.Language.IetfLanguageTag, settings.Language.IetfLanguageTag);
                     Assert.Equal(360.0, window.Width);
                     Assert.Equal(panelHeight, window.Height);
+                    await CheckConnectionTooltipsAsync(settings, model, preview, language);
                     VisualEvidence.Capture(prefix + "-settings", surface, settings);
                     var refresh = Find<ComboBox>(settings, "RefreshPicker");
                     var themePicker = Find<ComboBox>(settings, "ThemePicker");
@@ -330,6 +332,44 @@ internal static class NotchPresentationTests
             if (!windowClosed)
                 window.CloseForExit();
         }
+    }
+
+    private static async Task CheckConnectionTooltipsAsync(SettingsPanel settings, NotchViewModel model,
+        NotchViewModel preview, AppLanguage language)
+    {
+        await preview.ApplyAsync(preview.Settings with { Language = language, Theme = model.Settings.Theme });
+        settings.DataContext = preview;
+        try
+        {
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var buttons = Descendants<Button>(settings)
+                .Where(button => button.Tag is ProviderCardViewModel)
+                .ToDictionary(button => ((ProviderCardViewModel)button.Tag).Id);
+            Assert.Equal(3, buttons.Count);
+            var messages = new[]
+            {
+                (ProviderId.Codex, language == AppLanguage.Turkish ? "oturumunun yeniden kullanımı" : "sign-in reuse"),
+                (ProviderId.ClaudeCode, language == AppLanguage.Turkish ? "Git Bash ve PowerShell" : "Git Bash and PowerShell"),
+                (ProviderId.Antigravity, language == AppLanguage.Turkish ? "kota grupları" : "quota groups")
+            };
+            foreach (var (provider, expected) in messages)
+            {
+                var button = buttons[provider];
+                Assert.True(!button.IsEnabled && ToolTipService.GetShowOnDisabled(button));
+                Assert.True(button.ToolTip is string tooltip && tooltip.Contains(expected, StringComparison.Ordinal));
+                Assert.Equal(button.ToolTip, AutomationProperties.GetHelpText(button));
+            }
+        }
+        finally
+        {
+            settings.DataContext = model;
+        }
+
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var available = Descendants<Button>(settings).Where(button => button.Tag is ProviderCardViewModel).ToArray();
+        Assert.Equal(2, available.Count(button => button.IsEnabled && button.ToolTip is null
+            && string.IsNullOrEmpty(AutomationProperties.GetHelpText(button))));
+        Assert.True(available.Single(button => ((ProviderCardViewModel)button.Tag).Id == ProviderId.Codex).IsEnabled == false);
     }
 
     private static T Find<T>(FrameworkElement root, string name) where T : class =>

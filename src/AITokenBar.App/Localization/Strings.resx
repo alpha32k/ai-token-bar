@@ -71,7 +71,9 @@
   <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
   <data name="ProviderConnectTitle" xml:space="preserve"><value>Connect {0}?</value></data>
   <data name="ConsentExplanation" xml:space="preserve"><value>Allow AI Token Bar to configure this provider’s Statusline so it can receive quota values. You can disconnect later.</value></data>
-  <data name="ConnectionsUnavailable" xml:space="preserve"><value>Provider integration is unavailable in this build.</value></data>
+  <data name="CodexConnectionUnavailable" xml:space="preserve"><value>Codex sign-in reuse and safe reconnection after an account switch still need official confirmation.</value></data>
+  <data name="ClaudeConnectionUnavailable" xml:space="preserve"><value>Live Statusline tests with an eligible tester still need to verify Git Bash and PowerShell support and account isolation.</value></data>
+  <data name="AntigravityConnectionUnavailable" xml:space="preserve"><value>Live tests with an eligible tester still need to verify Windows CLI Statusline, quota groups, and account isolation.</value></data>
   <data name="About" xml:space="preserve"><value>About</value></data>
   <data name="Version" xml:space="preserve"><value>Version</value></data>
   <data name="Developer" xml:space="preserve"><value>Developer</value></data>

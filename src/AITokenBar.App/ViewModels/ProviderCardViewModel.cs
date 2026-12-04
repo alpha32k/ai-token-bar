@@ -40,6 +40,13 @@ public sealed class ProviderCardViewModel : INotifyPropertyChanged
         ? strings["Connect"] : strings["Disconnect"];
     public bool AllowsStatusline => Id != ProviderId.Codex && State.Status != ProviderStatus.Unsupported;
     public string ConnectionAction => string.Format(strings.Culture, strings["ProviderAction"], Name, ConnectionCaption);
+    public string ConnectionUnavailableReason => strings[Id switch
+    {
+        ProviderId.Codex => "CodexConnectionUnavailable",
+        ProviderId.ClaudeCode => "ClaudeConnectionUnavailable",
+        ProviderId.Antigravity => "AntigravityConnectionUnavailable",
+        _ => throw new InvalidOperationException("Unknown provider.")
+    }];
     public string UnavailableValue => strings["UnavailableValue"];
     public bool ShowsUnavailableValue => CanExpand && Rows.Count == 0;
     public bool IsExpanded

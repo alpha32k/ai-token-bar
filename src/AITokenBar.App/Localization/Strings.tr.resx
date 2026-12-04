@@ -71,7 +71,9 @@
   <data name="Disconnect" xml:space="preserve"><value>Bağlantıyı kes</value></data>
   <data name="ProviderConnectTitle" xml:space="preserve"><value>{0} bağlansın mı?</value></data>
   <data name="ConsentExplanation" xml:space="preserve"><value>AI Token Bar’ın kota değerlerini alabilmesi için bu sağlayıcının Statusline ayarını yapılandırmasına izin ver. Bağlantıyı daha sonra kesebilirsin.</value></data>
-  <data name="ConnectionsUnavailable" xml:space="preserve"><value>Bu derlemede sağlayıcı bağlantısı kullanılamıyor.</value></data>
+  <data name="CodexConnectionUnavailable" xml:space="preserve"><value>Codex oturumunun yeniden kullanımı ve hesap değişikliğinden sonra güvenli bağlantı için resmî teyit bekleniyor.</value></data>
+  <data name="ClaudeConnectionUnavailable" xml:space="preserve"><value>Uygun bir testçiyle Git Bash ve PowerShell’de Statusline davranışı ve hesapların ayrı tutulması doğrulanmalı.</value></data>
+  <data name="AntigravityConnectionUnavailable" xml:space="preserve"><value>Uygun bir testçiyle Windows CLI Statusline, kota grupları ve hesapların ayrı tutulması doğrulanmalı.</value></data>
   <data name="About" xml:space="preserve"><value>Hakkında</value></data>
   <data name="Version" xml:space="preserve"><value>Sürüm</value></data>
   <data name="Developer" xml:space="preserve"><value>Geliştirici</value></data>
