@@ -104,7 +104,9 @@ The verified Pyrsys B.V. portable Inno Setup compiler reported 7.1.1. The x64 pr
 
 #### Remaining manual Windows verification
 
-On a supported Windows test machine, run the four-page installer in a clean offline Windows profile without the Desktop Runtime. At completion, verify both choices for launching the app, then verify both preference removal choices. On the Windows desktop, verify the notch and notification after a user-initiated sleep and wake. The final provider refresh check requires authorized live adapters.
+On 2026-12-04 the maintainer manually confirmed that AI Token Bar worked after the sleep/wake attempt without relaunching and that the notch retained its position and the panel opened. Windows UI Automation confirmed the same responsive process and the same 120 × 24 notch bounds on the experimental Windows 10 Pro 22H2 host. The Windows System log recorded Kernel-Power events 506 and 507 with approximately 1.35 seconds of screen-off time, `SleepEntered=false` and zero sleep duration. No new matching sleep/wake event was found after the second baseline. The manual application observation passed. The actual Windows sleep transition and the provider refresh after resume remain unverified. [Windows Modern Standby states](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-states)
+
+On a supported Windows test machine, run the four-page installer in a clean offline Windows profile without the .NET Desktop Runtime. At completion, verify both launch choices, then verify both preference removal choices.
 
 #### Extended idle measurement
 
