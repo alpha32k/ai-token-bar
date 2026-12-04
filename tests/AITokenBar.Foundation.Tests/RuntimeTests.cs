@@ -15,6 +15,7 @@ internal static class RuntimeTests
         (nameof(SchedulerChecksAgainWhenDue), SchedulerChecksAgainWhenDue),
         (nameof(SchedulerShutdownCancelsManualRefresh), SchedulerShutdownCancelsManualRefresh),
         (nameof(PermanentFailureWaitsForAccountChange), PermanentFailureWaitsForAccountChange),
+        (nameof(AccountReconnectRejectsLateQuotaAndWaitsForConsent), AccountReconnectRejectsLateQuotaAndWaitsForConsent),
         (nameof(OfflineResumeDoesNotCheckPassiveBeforeReconnect), OfflineResumeDoesNotCheckPassiveBeforeReconnect),
         (nameof(HoverAndScheduledIntervals), HoverAndScheduledIntervals),
         (nameof(RetryAfterAndGraduatedBackoff), RetryAfterAndGraduatedBackoff),
@@ -132,6 +133,90 @@ internal static class RuntimeTests
         runtime.ClearAccount(provider.Id);
         await runtime.RefreshAsync(RefreshTrigger.Manual);
         Assert.Equal(2, provider.RefreshCalls);
+    }
+
+    private static async Task AccountReconnectRejectsLateQuotaAndWaitsForConsent()
+    {
+        var clock = new ManualClock();
+        var oldRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var oldRequestCancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var late = new TaskCompletionSource<ProviderRefreshResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var current = new TaskCompletionSource<ProviderRefreshResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var newRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(5);
+        TestProvider provider = null!;
+        provider = new TestProvider(ProviderId.Codex, () => provider.RefreshCalls switch
+        {
+            1 => Task.FromResult(ProviderRefreshResult.FromSnapshot(Sample(ProviderId.Codex, Epoch))),
+            2 => late.Task,
+            _ => current.Task
+        })
+        {
+            SupportsConnectionManagement = true,
+            OnRefresh = token =>
+            {
+                if (provider.RefreshCalls == 2)
+                {
+                    token.Register(() => oldRequestCancelled.TrySetResult());
+                    oldRequestStarted.TrySetResult();
+                }
+                if (provider.RefreshCalls == 3)
+                    newRequestStarted.TrySetResult();
+            }
+        };
+        var runtime = new ProviderRefreshCoordinator([provider], clock);
+        await runtime.RefreshAsync(RefreshTrigger.Startup).WaitAsync(timeout);
+        Assert.Equal(0, provider.CheckCalls);
+        runtime.SetAccountConnected(provider.Id, true);
+        await runtime.RefreshAsync(RefreshTrigger.Manual).WaitAsync(timeout);
+        var generation = runtime.GetState(provider.Id).Generation;
+        var oldRequest = runtime.RefreshAsync(RefreshTrigger.Manual);
+        await oldRequestStarted.Task.WaitAsync(timeout);
+        using var shutdown = new CancellationTokenSource();
+        var scheduler = runtime.RunAsync(shutdown.Token);
+        try
+        {
+            runtime.SetAccountConnected(provider.Id, false);
+            await oldRequestCancelled.Task.WaitAsync(timeout);
+            Assert.Equal(ProviderStatus.Unconnected, runtime.GetState(provider.Id).Status);
+            Assert.Equal<ProviderSnapshot?>(null, runtime.GetState(provider.Id).LastGood);
+            Assert.True(runtime.GetState(provider.Id).Generation > generation);
+            await runtime.SetOnlineAsync(false);
+            await runtime.SetOnlineAsync(true);
+            await runtime.RefreshAsync(RefreshTrigger.Manual).WaitAsync(timeout);
+            Assert.Equal(2, provider.RefreshCalls);
+
+            runtime.SetAccountConnected(provider.Id, true);
+            Assert.Equal(ProviderStatus.Waiting, runtime.GetState(provider.Id).Status);
+            Assert.Equal(2, provider.RefreshCalls);
+            late.SetResult(ProviderRefreshResult.FromSnapshot(Sample(provider.Id, Epoch.AddMinutes(1))));
+            await oldRequest.WaitAsync(timeout);
+            await newRequestStarted.Task.WaitAsync(timeout);
+            Assert.Equal<ProviderSnapshot?>(null, runtime.GetState(provider.Id).LastGood);
+
+            var timestamp = Epoch.AddMinutes(2);
+            var fresh = ObserveProvider(runtime, provider.Id, timestamp);
+            current.SetResult(ProviderRefreshResult.FromSnapshot(Sample(provider.Id, timestamp)));
+            await fresh.WaitAsync(timeout);
+            Assert.Equal(3, provider.RefreshCalls);
+            Assert.Equal(timestamp, runtime.GetState(provider.Id).LastGood?.ObservedAtUtc);
+
+            runtime.SetAccountConnected(provider.Id, false);
+            await runtime.SetOnlineAsync(false);
+            await runtime.SetOnlineAsync(true);
+            foreach (var trigger in Enum.GetValues<RefreshTrigger>())
+                await runtime.RefreshAsync(trigger, provider.Id).WaitAsync(timeout);
+            Assert.Equal(3, provider.CheckCalls);
+            Assert.Equal(ProviderStatus.Unconnected, runtime.GetState(provider.Id).Status);
+            Assert.Equal<ProviderSnapshot?>(null, runtime.GetState(provider.Id).LastGood);
+        }
+        finally
+        {
+            late.TrySetResult(ProviderRefreshResult.NoSample);
+            current.TrySetResult(ProviderRefreshResult.NoSample);
+            await shutdown.CancelAsync();
+            await scheduler.WaitAsync(timeout);
+        }
     }
 
     private static async Task SchedulerChecksAgainWhenDue()
@@ -255,6 +340,8 @@ internal static class RuntimeTests
         var runtime = new ProviderRefreshCoordinator([provider]);
         await runtime.RefreshAsync(RefreshTrigger.Startup);
         var generation = runtime.GetState(provider.Id).Generation;
+        runtime.SetAccountConnected(provider.Id, false);
+        Assert.Equal(generation, runtime.GetState(provider.Id).Generation);
         var sample = Sample(provider.Id, Epoch);
         runtime.AcceptPassiveSnapshot(sample, generation);
         provider.Availability = ProviderAvailability.Unconnected;
@@ -316,7 +403,7 @@ internal static class RuntimeTests
         private int checkCalls;
         public ProviderId Id => id;
         public ProviderMode Mode => mode;
-        public bool SupportsConnectionManagement => mode == ProviderMode.Passive;
+        public bool SupportsConnectionManagement { get; init; } = mode == ProviderMode.Passive;
         public ProviderAvailability Availability { get; set; } = ProviderAvailability.Available;
         public int RefreshCalls => Volatile.Read(ref refreshCalls);
         public int CheckCalls => Volatile.Read(ref checkCalls);

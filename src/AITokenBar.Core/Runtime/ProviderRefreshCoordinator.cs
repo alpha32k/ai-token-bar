@@ -157,7 +157,8 @@ public sealed class ProviderRefreshCoordinator
             else
             {
                 foreach (var entry in providers.Values)
-                    entry.ReconnectPending = entry.Active is null || entry.Provider.Mode == ProviderMode.Pull;
+                    entry.ReconnectPending = entry.AccountConnected
+                        && (entry.Active is null || entry.Provider.Mode == ProviderMode.Pull);
                 reconnect = Task.WhenAll(providers.Values.Select(entry => QueueRefresh(entry, RefreshTrigger.Reconnect, cancellationToken)));
             }
             WakeScheduler();
@@ -174,17 +175,40 @@ public sealed class ProviderRefreshCoordinator
         lock (gate)
         {
             var entry = providers[provider];
-            CancelActive(entry);
-            entry.State = entry.State.ClearAccount();
-            entry.PermanentFailure = false;
-            entry.Failures = 0;
-            entry.LastCompleted = null;
-            entry.LastSuccess = null;
-            entry.Backoff = TimeSpan.Zero;
-            WakeScheduler();
+            ResetAccount(entry);
         }
 
         Publish(provider);
+    }
+
+    // This controls local polling consent. Provider authentication remains independent.
+    public void SetAccountConnected(ProviderId provider, bool connected)
+    {
+        lock (gate)
+        {
+            var entry = providers[provider];
+            if (!entry.RequiresAccountConsent || entry.AccountConnected == connected)
+                return;
+
+            entry.AccountConnected = connected;
+            ResetAccount(entry);
+            entry.State = entry.State.SetAvailability(connected
+                ? ProviderAvailability.Available : ProviderAvailability.Unconnected);
+        }
+
+        Publish(provider);
+    }
+
+    private void ResetAccount(ProviderEntry entry)
+    {
+        CancelActive(entry);
+        entry.State = entry.State.ClearAccount();
+        entry.PermanentFailure = false;
+        entry.LastCompleted = null;
+        entry.LastSuccess = null;
+        entry.ReconnectPending = false;
+        ResetBackoff(entry);
+        WakeScheduler();
     }
 
     public bool AcceptPassiveSnapshot(ProviderSnapshot snapshot, long generation)
@@ -352,7 +376,8 @@ public sealed class ProviderRefreshCoordinator
         entry.Backoff = TimeSpan.Zero;
     }
 
-    private bool CanStart(ProviderEntry entry) => !stopping && entry.Active is null && !entry.PermanentFailure
+    private bool CanStart(ProviderEntry entry) => !stopping && entry.AccountConnected
+        && entry.Active is null && !entry.PermanentFailure
         && (online || entry.Provider.Mode == ProviderMode.Passive);
 
     private static bool IsCurrent(ProviderEntry entry, ActiveRefresh work) =>
@@ -446,6 +471,9 @@ public sealed class ProviderRefreshCoordinator
         public int Failures { get; set; }
         public TimeSpan Backoff { get; set; }
         public bool PermanentFailure { get; set; }
+        public bool RequiresAccountConsent => Provider.Mode == ProviderMode.Pull && Provider.SupportsConnectionManagement;
+        public bool AccountConnected { get; set; } =
+            provider.Mode != ProviderMode.Pull || !provider.SupportsConnectionManagement;
         public bool ReconnectPending { get; set; }
         public ActiveRefresh? Active { get; set; }
     }

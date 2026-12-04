@@ -69,6 +69,10 @@ The existing `continuation-final` Release test build ran with the installed .NET
 
 An independent review checked the Codex documentation and upstream App Server README. It found no documented guarantee that a running stdio client receives invalidation after an external account switch within the same authentication mode and plan. The Codex live gate remains open.
 
+### Codex offline reconnection
+
+On 2026-12-04 the Release solution built with the pinned .NET SDK 10.0.404 and the synthetic suite passed 126/126. Reconnection coverage includes startup with polling disabled, immediate removal of the previous snapshot, cancellation and rejection of a late result, and suppression of polling while disconnected across network changes. The protocol fixtures distinguish the initial managed routing notification from account changes, malformed or duplicate notifications, and other authentication modes. No live provider process or account was needed for these checks.
+
 ### Phase 3 installation and Windows IPC follow-up
 
 On the same experimental Windows host, a metadata-only recheck found valid OpenAI and Google signatures for the Codex and Antigravity executables. Claude Code was absent from PATH and the native, WinGet, and npm installation locations checked. No provider process was started.

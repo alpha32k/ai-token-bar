@@ -10,6 +10,7 @@ internal static class CodexStdioTests
     public static IEnumerable<(string, Func<Task>)> Cases =>
     [
         (nameof(CodexStdioUsesOnlyQuotaMethods), CodexStdioUsesOnlyQuotaMethods),
+        (nameof(CodexStdioAcceptsInitialRoutingReadiness), CodexStdioAcceptsInitialRoutingReadiness),
         (nameof(CodexStdioFailsClosedOnAccountChange), CodexStdioFailsClosedOnAccountChange)
     ];
 
@@ -35,11 +36,35 @@ internal static class CodexStdioTests
         Assert.True(quotaRequest.RootElement.GetProperty("params").GetProperty("excludeResetCreditDetails").GetBoolean());
     }
 
+    private static async Task CodexStdioAcceptsInitialRoutingReadiness()
+    {
+        using var responses = Lines("""
+            {"id":0,"result":{}}
+            {"method":"account/updated","params":{"authMode":"chatgpt","reason":"workspaceRoutingReady"}}
+            {"id":1,"result":{"rateLimits":{"primary":{"windowDurationMins":300,"usedPercent":23}}}}
+            """);
+        using var requests = new MemoryStream();
+        var result = await CodexQuotaStdio.ReadAsync(responses, requests, TimeProvider.System, CancellationToken.None);
+        Assert.Equal<double?>(77, result.Snapshot?.Windows.Single().RemainingPercent);
+    }
+
     private static async Task CodexStdioFailsClosedOnAccountChange()
     {
         foreach (var intervening in new[]
         {
             """{"method":"account/updated","params":{}}""",
+            """{"method":"account/updated","params":{"authMode":"chatgpt","reason":null}}""",
+            """{"method":"account/updated","params":{"authMode":"chatgpt","reason":"unknown"}}""",
+            """{"method":"account/updated","params":{"authMode":"apikey","reason":"workspaceRoutingReady"}}""",
+            """{"method":"account/updated","params":{"authMode":"chatgpt","reason":"workspaceRoutingReady"},"id":2}""",
+            """
+            {"method":"account/updated","params":{"authMode":"chatgpt","reason":"workspaceRoutingReady"}}
+            {"method":"account/updated","params":{"authMode":"chatgpt","reason":"workspaceRoutingReady"}}
+            """,
+            """
+            {"method":"account/updated","params":{"authMode":"chatgpt","reason":"workspaceRoutingReady"}}
+            {"method":"account/updated","params":{"authMode":"chatgpt","reason":null}}
+            """,
             """{"id":1,"error":{"code":-32603,"message":"discard"}}""",
             """{"method":"account/updated","method":"other"}""",
             new string(' ', 128 * 1024 + 1)

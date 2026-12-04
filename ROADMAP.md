@@ -101,6 +101,8 @@ Phase 3 offline work includes the bounded callback executable and synthetic stdi
 
 On 2026-12-04, the Windows recheck confirmed the same signed Codex prerelease CLI, found a signed Antigravity executable without a usable product version in file metadata, and found no Claude Code CLI on PATH. The official documentation still leaves the Codex external account-switch gate open. All three live quota comparisons remain pending. The existing Release test build passed 124/124 again. See [the provider recheck](PROVIDERS.md#phase-3-verification-status) and [test evidence](TESTING.md#phase-3-provider-recheck).
 
+The offline Codex reader now distinguishes the documented startup readiness event from account updates. The runtime has explicit connection consent and rejects late responses after disconnection. Codex process ownership, account selection and live GUI quota validation remain open. [Upstream issue #65660](https://github.com/openai/codex/issues/65660), [reconnection test evidence](TESTING.md#codex-offline-reconnection)
+
 ### Independent Phase 4–6 development
 
 | Phase | Work that can proceed independently | Dependencies retained |

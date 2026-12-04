@@ -23,6 +23,7 @@ public static class CodexQuotaStdio
         var available = 0;
         var count = 0;
         var expectedId = 0;
+        var routingReady = false;
         try
         {
             await SendAsync("""
@@ -62,9 +63,14 @@ public static class CodexQuotaStdio
 
                 if (root.TryGetProperty("method", out var method))
                 {
-                    if (method.ValueKind != JsonValueKind.String || method.ValueEquals("account/updated") ||
-                        root.TryGetProperty("id", out _))
+                    if (method.ValueKind != JsonValueKind.String || root.TryGetProperty("id", out _))
                         return default;
+                    if (method.ValueEquals("account/updated"))
+                    {
+                        if (expectedId != 1 || routingReady || !IsInitialManagedRoutingReady(root))
+                            return default;
+                        routingReady = true;
+                    }
                     continue;
                 }
 
@@ -106,4 +112,12 @@ public static class CodexQuotaStdio
             await requests.FlushAsync(token).ConfigureAwait(false);
         }
     }
+
+    // This startup notification describes unchanged authentication ownership.
+    private static bool IsInitialManagedRoutingReady(JsonElement notification) =>
+        notification.TryGetProperty("params", out var data) && data.ValueKind == JsonValueKind.Object
+        && data.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String
+        && reason.ValueEquals("workspaceRoutingReady")
+        && data.TryGetProperty("authMode", out var mode) && mode.ValueKind == JsonValueKind.String
+        && mode.ValueEquals("chatgpt");
 }
