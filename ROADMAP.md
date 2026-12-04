@@ -127,6 +127,8 @@ The 93 decisions and approved GUI design continue to apply. Keep `v1.0.0` public
 - **Phase 5.** The first-install prototype compiled with the authenticated Inno Setup 7.1.1 x64 compiler. A non-elevated temporary-path install and uninstall verified the default shortcuts and per-user entry. The clean offline supported OS matrix, interactive wizard and update/cleanup acceptance remain open.
 - **Phase 6.** Signed fixture packages exercised the durable journal, active-package switch, health-based rollback and recovery after reopening the store. The standalone updater builds and exits with an explicit unavailable result pending the deployment contract and production trust pin. Full update activation still requires independently verified installed binaries, trusted launch, local health acknowledgment and compatible settings rollback.
 
+The maintainer deferred the Windows 11 matrix and the clean offline test without a preinstalled runtime to final verification. Both remain open. Windows 10 Pro 22H2 runs continue as experimental evidence. [Local installer and updater evidence](TESTING.md#local-installer-and-updater-follow-up)
+
 ### Phase 7 independent preparation
 
 Phase 7 source preparation may proceed alongside open acceptance work. The Windows workflow validates source and stages unsigned assets for a matching stable tag. The local signer uses an interactive passphrase and encrypted offline key custody. Maintainer key generation and public pin provisioning, hosted CI evidence, live quota GUI acceptance, installed-update acceptance and release sign-off remain independent gates.

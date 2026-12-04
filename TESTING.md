@@ -118,7 +118,13 @@ The verified Pyrsys B.V. portable Inno Setup compiler reported 7.1.1. The x64 pr
 
 On 2026-12-04 the maintainer manually confirmed that AI Token Bar worked after the sleep/wake attempt without relaunching and that the notch retained its position and the panel opened. Windows UI Automation confirmed the same responsive process and the same 120 × 24 notch bounds on the experimental Windows 10 Pro 22H2 host. The Windows System log recorded Kernel-Power events 506 and 507 with approximately 1.35 seconds of screen-off time, `SleepEntered=false` and zero sleep duration. No new matching sleep/wake event was found after the second baseline. The manual application observation passed. The actual Windows sleep transition and the provider refresh after resume remain unverified. [Windows Modern Standby states](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-states)
 
-On a supported Windows test machine, run the four-page installer in a clean offline Windows profile without the .NET Desktop Runtime. At completion, verify both launch choices, then verify both preference removal choices.
+The maintainer deferred Windows 11 compatibility and the clean offline installation to final verification. Both remain open. On a supported Windows test machine, run the four-page installer in a clean offline Windows profile without the .NET Desktop Runtime. At completion, verify both launch choices, then verify both preference removal choices.
+
+#### Local installer and updater follow-up
+
+On 2026-12-04, a non-elevated Windows 10 Pro 22H2 test exercised four shortcut combinations and both preference-removal choices with a test copy of the Inno Setup script. The test copy supplied the selections through parameters, used synthetic files and workspace-owned shortcut and preference directories, and disabled installer registration. All 4/4 cases passed. Owned files and selected shortcuts were removed, both preference files were kept or deleted according to the selection, and the unrelated file was preserved. The interactive choices and registration on the shipping installer were outside this run.
+
+The Windows process update suite passed 4/4 with freshly built executables and signed synthetic packages. It covered a healthy update, restart of the previous version after a candidate crash, retry suppression and stopping an unresponsive candidate before rollback. The installed WPF application's end-to-end update remains open.
 
 #### Extended idle measurement
 
