@@ -1,9 +1,13 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using AITokenBar.App.ViewModels;
 using AITokenBar.App.Windows;
 using AITokenBar.Core.Providers;
+using AITokenBar.Core.Runtime;
 using AITokenBar.Core.Settings;
+using AITokenBar.Providers.Statusline;
 
 namespace AITokenBar.Foundation.Tests;
 
@@ -14,8 +18,135 @@ internal static class RuntimeWindowsTests
         (nameof(RuntimePublishesOnDispatcherAndLocalizesAlerts), RuntimePublishesOnDispatcherAndLocalizesAlerts),
         (nameof(RuntimeUsesReconnectToHandleOfflineResume), RuntimeUsesReconnectToHandleOfflineResume),
         (nameof(RuntimeDeduplicatesResumeDeliveredAfterReconnect), RuntimeDeduplicatesResumeDeliveredAfterReconnect),
-        (nameof(RuntimeStopDiscardsPendingPresentation), RuntimeStopDiscardsPendingPresentation)
+        (nameof(RuntimeStopDiscardsPendingPresentation), RuntimeStopDiscardsPendingPresentation),
+        (nameof(RuntimePresentsScopedStatuslineCallbacks), RuntimePresentsScopedStatuslineCallbacks),
+        (nameof(RuntimeIsolatesUnavailableStatuslineChannel), RuntimeIsolatesUnavailableStatuslineChannel),
+        (nameof(RuntimeClearsEndedPassiveScope), RuntimeClearsEndedPassiveScope)
     ];
+
+    private static async Task RuntimePresentsScopedStatuslineCallbacks()
+    {
+        using var directory = new TemporarySettings();
+        var foundation = new FoundationViewModel(directory.Open(), CultureInfo.GetCultureInfo("en"));
+        await foundation.InitializeAsync();
+        using var model = new NotchViewModel(foundation);
+        var claude = new PassiveStatuslineProvider(ProviderId.ClaudeCode);
+        var antigravity = new PassiveStatuslineProvider(ProviderId.Antigravity);
+        var events = new ConcurrentQueue<Action>();
+        var runtime = new ProviderRuntime([claude, antigravity], events.Enqueue);
+        var claudeCard = model.Providers.Single(card => card.State.Provider == claude.Id);
+        var antigravityCard = model.Providers.Single(card => card.State.Provider == antigravity.Id);
+        runtime.Start(model, (_, _) => { }, online: true);
+        try
+        {
+            await WaitUntilAsync(() => Available(claude) && Available(antigravity));
+            await Forward(claude.Id, antigravity.Channel, """{"rate_limits":{"five_hour":{"used_percentage":31}}}""");
+            await Forward(antigravity.Id, antigravity.Channel, """{"quota":{"gemini-weekly":{"remaining_fraction":0.52}}}""");
+            await WaitUntilAsync(() =>
+            {
+                Dispatch(events);
+                return antigravityCard.State.Status == ProviderStatus.Fresh;
+            });
+            Assert.Equal<double?>(52, antigravityCard.State.LastGood!.Windows.Single().RemainingPercent);
+            Assert.Equal<ProviderSnapshot?>(null, claudeCard.State.LastGood);
+
+            await Forward(claude.Id, claude.Channel, """{"rate_limits":{"five_hour":{"used_percentage":31}}}""");
+            await WaitUntilAsync(() =>
+            {
+                Dispatch(events);
+                return claudeCard.State.Status == ProviderStatus.Fresh;
+            });
+            Assert.Equal<double?>(69, claudeCard.State.LastGood!.Windows.Single().RemainingPercent);
+        }
+        finally
+        {
+            await runtime.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Assert.True(!Available(claude) && !Available(antigravity));
+
+        static bool Available(PassiveStatuslineProvider provider) =>
+            provider.CheckAvailabilityAsync(CancellationToken.None).Result == ProviderAvailability.Available;
+
+        static async Task Forward(ProviderId provider, Guid channel, string fixture)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(fixture));
+            await StatuslineCallback.ForwardAsync(provider, channel, input, TimeProvider.System, CancellationToken.None);
+        }
+    }
+
+    private static async Task RuntimeIsolatesUnavailableStatuslineChannel()
+    {
+        using var directory = new TemporarySettings();
+        var foundation = new FoundationViewModel(directory.Open(), CultureInfo.GetCultureInfo("en"));
+        using var model = new NotchViewModel(foundation);
+        var blocked = new PassiveStatuslineProvider(ProviderId.ClaudeCode);
+        var active = new PassiveStatuslineProvider(ProviderId.Antigravity);
+        using var occupied = LocalStatuslinePipe.Listen(blocked.Channel);
+        var events = new ConcurrentQueue<Action>();
+        var runtime = new ProviderRuntime([blocked, active], events.Enqueue);
+        var blockedCard = model.Providers.Single(card => card.State.Provider == blocked.Id);
+        var activeCard = model.Providers.Single(card => card.State.Provider == active.Id);
+        runtime.Start(model, (_, _) => { }, online: true);
+        try
+        {
+            await WaitUntilAsync(() =>
+            {
+                Dispatch(events);
+                return activeCard.State.Status == ProviderStatus.Waiting;
+            });
+            Assert.Equal(ProviderStatus.Unconnected, blockedCard.State.Status);
+            Assert.Equal<ProviderSnapshot?>(null, blockedCard.State.LastGood);
+            Assert.True(await LocalStatuslinePipe.SendAsync(active.Channel,
+                new ProviderSnapshot(active.Id, DateTimeOffset.UtcNow,
+                    [new("gemini-weekly", "QuotaGeminiWeekly", 52, null, TimeSpan.FromDays(7))]),
+                CancellationToken.None));
+            await WaitUntilAsync(() =>
+            {
+                Dispatch(events);
+                return activeCard.State.Status == ProviderStatus.Fresh;
+            });
+        }
+        finally
+        {
+            await runtime.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private static async Task RuntimeClearsEndedPassiveScope()
+    {
+        var claude = new PassiveStatuslineProvider(ProviderId.ClaudeCode);
+        var antigravity = new PassiveStatuslineProvider(ProviderId.Antigravity);
+        var coordinator = new ProviderRefreshCoordinator([claude, antigravity]);
+        using var stop = new CancellationTokenSource();
+        var loop = coordinator.RunAsync(stop.Token);
+        try
+        {
+            var claudeSample = new ProviderSnapshot(claude.Id, DateTimeOffset.UtcNow,
+                [new("five-hour", "QuotaFiveHour", 61, null, TimeSpan.FromHours(5))]);
+            var originalGeneration = coordinator.GetState(claude.Id).Generation;
+            Assert.True(await LocalStatuslinePipe.SendAsync(claude.Channel, claudeSample, stop.Token));
+            await WaitUntilAsync(() => coordinator.GetState(claude.Id).Status == ProviderStatus.Fresh);
+
+            coordinator.ClearAccount(claude.Id);
+            Assert.Equal(ProviderStatus.Unconnected, coordinator.GetState(claude.Id).Status);
+            Assert.Equal<ProviderSnapshot?>(null, coordinator.GetState(claude.Id).LastGood);
+            await WaitUntilAsync(() => claude.CheckAvailabilityAsync(stop.Token).Result == ProviderAvailability.Unconnected);
+            Assert.True(!await LocalStatuslinePipe.SendAsync(claude.Channel, claudeSample, stop.Token));
+            Assert.True(!coordinator.AcceptPassiveSnapshot(claudeSample, originalGeneration));
+            await coordinator.RefreshAsync(RefreshTrigger.Manual, claude.Id, stop.Token);
+            Assert.Equal(ProviderStatus.Unconnected, coordinator.GetState(claude.Id).Status);
+
+            Assert.True(await LocalStatuslinePipe.SendAsync(antigravity.Channel,
+                new ProviderSnapshot(antigravity.Id, DateTimeOffset.UtcNow,
+                    [new("gemini-weekly", "QuotaGeminiWeekly", 48, null, TimeSpan.FromDays(7))]), stop.Token));
+            await WaitUntilAsync(() => coordinator.GetState(antigravity.Id).Status == ProviderStatus.Fresh);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await loop.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
 
     private static async Task RuntimePublishesOnDispatcherAndLocalizesAlerts()
     {

@@ -69,6 +69,10 @@ The existing `continuation-final` Release test build ran with the installed .NET
 
 An independent review checked the Codex documentation and upstream App Server README. It found no documented guarantee that a running stdio client receives invalidation after an external account switch within the same authentication mode and plan. The Codex live gate remains open.
 
+### Passive provider runtime verification
+
+On 2026-12-04, a Release build and 129/129 automated cases passed. Three added Windows cases cover the callback parser through real local pipes to the Claude Code and Antigravity cards, rejection across provider channels, failure isolation when a listener cannot acquire its channel, and closing one scope while the other still updates. The independent review identified that clearing the account must also stop its listener. The new disconnection case checks cancellation, removal of the old quota and rejection of late data. Only synthetic input was supplied, and production composition continues to omit unverified adapters. An open pipe and a new receipt timestamp do not establish upstream freshness or account ownership. See the [live pilot acceptance procedure](PROVIDERS.md#live-pilot-acceptance-procedure).
+
 ### Codex offline reconnection
 
 On 2026-12-04 the Release solution built with the pinned .NET SDK 10.0.404 and the synthetic suite passed 126/126. Reconnection coverage includes startup with polling disabled, immediate removal of the previous snapshot, cancellation and rejection of a late result, and suppression of polling while disconnected across network changes. The protocol fixtures distinguish the initial managed routing notification from account changes, malformed or duplicate notifications, and other authentication modes. No live provider process or account was needed for these checks.

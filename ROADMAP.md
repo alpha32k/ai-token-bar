@@ -103,6 +103,8 @@ On 2026-12-04, the Windows recheck confirmed the same signed Codex prerelease CL
 
 The offline Codex reader now distinguishes the documented startup readiness event from account updates. The runtime has explicit connection consent and rejects late responses after disconnection. Codex process ownership, account selection and live GUI quota validation remain open. [Upstream issue #65660](https://github.com/openai/codex/issues/65660), [reconnection test evidence](TESTING.md#codex-offline-reconnection)
 
+The Windows runtime now connects authorized passive listeners to the existing Claude Code and Antigravity cards. Channel failure is isolated and explicit account clearing closes the affected channel. Automatic activation remains gated by the live provider checks and account isolation. [Independent pilot procedure](PROVIDERS.md#live-pilot-acceptance-procedure)
+
 ### Independent Phase 4–6 development
 
 | Phase | Work that can proceed independently | Dependencies retained |

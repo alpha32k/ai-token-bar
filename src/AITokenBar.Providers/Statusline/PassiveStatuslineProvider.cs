@@ -3,7 +3,7 @@ using AITokenBar.Core.Providers;
 namespace AITokenBar.Providers.Statusline;
 
 // The host creates a new instance for each authorized connection and cancels its listener before switching scopes.
-public sealed class PassiveStatuslineProvider : IQuotaProvider
+public sealed class PassiveStatuslineProvider : IPassiveQuotaListener
 {
     private readonly TimeProvider clock;
     private int receiving;

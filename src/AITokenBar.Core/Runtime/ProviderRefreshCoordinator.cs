@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using AITokenBar.Core.Providers;
 
 namespace AITokenBar.Core.Runtime;
@@ -76,6 +77,14 @@ public sealed class ProviderRefreshCoordinator
         if (Interlocked.Exchange(ref running, 1) != 0)
             throw new InvalidOperationException("The refresh scheduler is already running.");
 
+        using var listenerLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var passiveListeners = providers.Values
+            .Where(entry => entry.Provider.Mode == ProviderMode.Passive)
+            .Select(entry => entry.Provider)
+            .OfType<IPassiveQuotaListener>()
+            .Select(listener => RunPassiveListenerAsync(listener, listenerLifetime.Token))
+            .ToArray();
+
         try
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -122,12 +131,74 @@ public sealed class ProviderRefreshCoordinator
                     }).ToArray();
             }
 
-            await Task.WhenAll(active).ConfigureAwait(false);
+            try
+            {
+                await listenerLifetime.CancelAsync().ConfigureAwait(false);
+                await Task.WhenAll(active.Concat(passiveListeners)).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    stopping = false;
+                    Volatile.Write(ref running, 0);
+                }
+            }
+        }
+    }
+
+    private async Task RunPassiveListenerAsync(IPassiveQuotaListener listener, CancellationToken cancellationToken)
+    {
+        var entry = providers[listener.Id];
+        using var scope = new PassiveScope(cancellationToken);
+        long generation;
+        lock (gate)
+        {
+            entry.PassiveListener = scope;
+            entry.State = entry.State.SetAvailability(ProviderAvailability.Available);
+            generation = entry.State.Generation;
+        }
+
+        void Receive(object? sender, ProviderSnapshot sample)
+        {
+            if (ReferenceEquals(sender, listener) && sample.Provider == listener.Id
+                && !scope.Token.IsCancellationRequested)
+                AcceptPassiveSnapshot(sample, generation);
+        }
+
+        listener.SnapshotReceived += Receive;
+        try
+        {
+            await listener.ListenAsync(scope.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (scope.Token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            or InvalidOperationException or Win32Exception)
+        {
+            // Pipe errors must not expose provider or Windows account details.
+        }
+        finally
+        {
+            listener.SnapshotReceived -= Receive;
+            var changed = false;
             lock (gate)
             {
-                stopping = false;
-                Volatile.Write(ref running, 0);
+                entry.PassiveListener = null;
+                if (entry.State.Generation == generation)
+                {
+                    CancelActive(entry);
+                    entry.State = entry.State.LastGood is not null && !scope.Token.IsCancellationRequested
+                        ? entry.State.CompleteRefresh(entry.State.RefreshSequence).MarkStale()
+                        : entry.State.SetAvailability(ProviderAvailability.Unconnected);
+                    WakeScheduler();
+                    changed = true;
+                }
             }
+            if (changed)
+                Publish(listener.Id);
+            await scope.CancellationCompleted.ConfigureAwait(false);
         }
     }
 
@@ -175,7 +246,10 @@ public sealed class ProviderRefreshCoordinator
         lock (gate)
         {
             var entry = providers[provider];
+            entry.PassiveListener?.Cancel();
             ResetAccount(entry);
+            if (entry.Provider is IPassiveQuotaListener)
+                entry.State = entry.State.SetAvailability(ProviderAvailability.Unconnected);
         }
 
         Publish(provider);
@@ -216,7 +290,8 @@ public sealed class ProviderRefreshCoordinator
         ArgumentNullException.ThrowIfNull(snapshot);
         lock (gate)
         {
-            if (!providers.TryGetValue(snapshot.Provider, out var entry) || entry.Provider.Mode != ProviderMode.Passive)
+            if (!providers.TryGetValue(snapshot.Provider, out var entry) || entry.Provider.Mode != ProviderMode.Passive
+                || !entry.CanReceivePassiveCallbacks)
                 return false;
 
             var next = entry.State.AcceptPassiveSnapshot(snapshot, generation);
@@ -378,6 +453,7 @@ public sealed class ProviderRefreshCoordinator
 
     private bool CanStart(ProviderEntry entry) => !stopping && entry.AccountConnected
         && entry.Active is null && !entry.PermanentFailure
+        && entry.CanReceivePassiveCallbacks
         && (online || entry.Provider.Mode == ProviderMode.Passive);
 
     private static bool IsCurrent(ProviderEntry entry, ActiveRefresh work) =>
@@ -476,6 +552,24 @@ public sealed class ProviderRefreshCoordinator
             provider.Mode != ProviderMode.Pull || !provider.SupportsConnectionManagement;
         public bool ReconnectPending { get; set; }
         public ActiveRefresh? Active { get; set; }
+        public PassiveScope? PassiveListener { get; set; }
+        public bool CanReceivePassiveCallbacks => Provider is not IPassiveQuotaListener
+            || PassiveListener is { Token.IsCancellationRequested: false };
+    }
+
+    private sealed class PassiveScope(CancellationToken parentToken) : IDisposable
+    {
+        private readonly CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
+        public CancellationToken Token => cancellation.Token;
+        public Task CancellationCompleted { get; private set; } = Task.CompletedTask;
+
+        public void Cancel()
+        {
+            if (!cancellation.IsCancellationRequested)
+                CancellationCompleted = cancellation.CancelAsync();
+        }
+
+        public void Dispose() => cancellation.Dispose();
     }
 
     private readonly record struct RefreshOutcome(ProviderRefreshResult Result, ProviderAvailability? Availability = null);

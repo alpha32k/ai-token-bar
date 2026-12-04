@@ -70,3 +70,9 @@ public interface IQuotaProvider
     ValueTask<ProviderAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken);
     ValueTask<ProviderRefreshResult> RefreshAsync(CancellationToken cancellationToken);
 }
+
+// A single-use listener for a provider connection that the caller has already authorized.
+public interface IPassiveQuotaListener : IQuotaProvider
+{
+    Task ListenAsync(CancellationToken cancellationToken);
+}
