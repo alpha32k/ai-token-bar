@@ -84,13 +84,20 @@ public sealed class LocalStatuslinePipe : IDisposable
         if (frame is null)
             return false;
 
-        using var client = new NamedPipeClientStream(".", Name(channel), PipeDirection.Out,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Anonymous);
+        using var client = new NamedPipeClientStream(".", Name(channel),
+            PipeAccessRights.WriteData | PipeAccessRights.ReadPermissions | PipeAccessRights.Synchronize,
+            PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous, HandleInheritability.None);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TransferTimeout);
         try
         {
             await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
+            // Match the listener's account SID. A token's default object owner can instead name a group.
+            using var identity = WindowsIdentity.GetCurrent();
+            if (identity.User is not { } user ||
+                !user.Equals(client.GetAccessControl().GetOwner(typeof(SecurityIdentifier))))
+                return false;
+
             await client.WriteAsync(frame, timeout.Token).ConfigureAwait(false);
             return true;
         }

@@ -1,4 +1,7 @@
 using System.IO.Pipes;
+using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using AITokenBar.Core.Providers;
 using AITokenBar.Providers;
 using AITokenBar.Providers.Statusline;
@@ -12,6 +15,7 @@ internal static class StatuslinePipeTests
     public static IEnumerable<(string, Func<Task>)> Cases =>
     [
         (nameof(PipeTransportsOnlyNormalizedClaudeQuota), PipeTransportsOnlyNormalizedClaudeQuota),
+        (nameof(PipeOwnerAndAccessRulesUseAccountSid), PipeOwnerAndAccessRulesUseAccountSid),
         (nameof(PipeRejectsQuotaForDifferentProvider), PipeRejectsQuotaForDifferentProvider),
         (nameof(PipeRejectsMalformedAndOversizedFrames), PipeRejectsMalformedAndOversizedFrames),
         (nameof(PipeObservesAtReceiptAndReusesListener), PipeObservesAtReceiptAndReusesListener),
@@ -39,6 +43,25 @@ internal static class StatuslinePipeTests
         Assert.Equal(ProviderId.ClaudeCode, received!.Provider);
         Assert.Equal(Observation, received.ObservedAtUtc);
         Assert.Equal(sample.Windows[0], received.Windows.Single());
+    }
+
+    private static async Task PipeOwnerAndAccessRulesUseAccountSid()
+    {
+        var channel = Guid.NewGuid();
+        using var identity = WindowsIdentity.GetCurrent();
+        using var listener = LocalStatuslinePipe.Listen(channel);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel),
+            PipeAccessRights.WriteData | PipeAccessRights.ReadPermissions | PipeAccessRights.Synchronize,
+            PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous, HandleInheritability.None);
+        await client.ConnectAsync(deadline.Token);
+        var security = client.GetAccessControl();
+        Assert.Equal<IdentityReference?>(identity.User, security.GetOwner(typeof(SecurityIdentifier)));
+        Assert.True(security.AreAccessRulesProtected);
+        var rule = security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<PipeAccessRule>().Single();
+        Assert.Equal<IdentityReference?>(identity.User, rule.IdentityReference);
+        Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
     }
 
     private static async Task PipeRejectsQuotaForDifferentProvider()
@@ -71,7 +94,7 @@ internal static class StatuslinePipeTests
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, new TestClock(Observation), deadline.Token);
             using (var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                PipeOptions.Asynchronous))
             {
                 await client.ConnectAsync(deadline.Token);
                 await client.WriteAsync(frame, deadline.Token);
@@ -131,7 +154,7 @@ internal static class StatuslinePipeTests
         var clock = new TestClock(Observation);
         var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, clock, deadline.Token);
         using var silent = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            PipeOptions.Asynchronous);
         await silent.ConnectAsync(deadline.Token);
         Assert.True(await receive is null);
 
@@ -211,7 +234,7 @@ internal static class StatuslinePipeTests
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, cancellation.Token);
             using (var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                PipeOptions.Asynchronous))
             {
                 await client.ConnectAsync(deadline.Token);
                 cancellation.Cancel();
@@ -230,7 +253,7 @@ internal static class StatuslinePipeTests
         using var listener = LocalStatuslinePipe.Listen(channel);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         using (var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                PipeOptions.Asynchronous))
         {
             await client.ConnectAsync(deadline.Token);
         }
@@ -244,7 +267,7 @@ internal static class StatuslinePipeTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         var receive = listener.ReceiveAsync(ProviderId.ClaudeCode, TimeProvider.System, deadline.Token);
         using var client = new NamedPipeClientStream(".", LocalStatuslinePipe.Name(channel), PipeDirection.Out,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            PipeOptions.Asynchronous);
         await client.ConnectAsync(deadline.Token);
         await client.WriteAsync(new byte[] { 0 }, deadline.Token);
         Assert.True(await receive is null);
