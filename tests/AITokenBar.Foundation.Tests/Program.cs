@@ -9,7 +9,7 @@ internal static class Program
             .Concat(DisplayTopologyTests.Cases).Concat(SingleInstanceTests.Cases)
             .Concat(NotchPresentationTests.Cases).Concat(PhaseTwoRegressionTests.Cases)
             .Concat(ProviderContractTests.Cases).Concat(StatuslinePipeTests.Cases)
-            .Concat(StatuslineCallbackTests.Cases).Concat(CodexStdioTests.Cases)
+            .Concat(StatuslineCallbackTests.Cases).Concat(StatuslineConnectionTests.Cases).Concat(CodexStdioTests.Cases)
             .Concat(UpdateTests.Cases).Concat(UpdateRecoveryTests.Cases).Concat(RuntimeTests.Cases).Concat(DiagnosticTests.Cases)
             .Concat(RuntimeWindowsTests.Cases).ToArray();
         var failures = 0;

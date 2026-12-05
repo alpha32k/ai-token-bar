@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AITokenBar.Core/AITokenBar.Core.csproj" />
+    <InternalsVisibleTo Include="AITokenBar.Foundation.Tests" />
   </ItemGroup>
 </Project>

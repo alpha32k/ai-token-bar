@@ -26,7 +26,8 @@ public enum ProviderRefreshStatus
     NoSample,
     SampleAvailable,
     TransientFailure,
-    PermanentFailure
+    PermanentFailure,
+    AccountChanged
 }
 
 public sealed class ProviderRefreshResult
@@ -45,6 +46,7 @@ public sealed class ProviderRefreshResult
     public static ProviderRefreshResult NoSample { get; } = new(ProviderRefreshStatus.NoSample);
     public static ProviderRefreshResult TransientFailure { get; } = new(ProviderRefreshStatus.TransientFailure);
     public static ProviderRefreshResult PermanentFailure { get; } = new(ProviderRefreshStatus.PermanentFailure);
+    public static ProviderRefreshResult AccountChanged { get; } = new(ProviderRefreshStatus.AccountChanged);
 
     public static ProviderRefreshResult RetryLater(TimeSpan retryAfter)
     {

@@ -79,6 +79,10 @@ On 2026-12-04, a Release build and 129/129 automated cases passed. Three added W
 
 On 2026-12-04 the Release solution built with the pinned .NET SDK 10.0.404 and the synthetic suite passed 126/126. Reconnection coverage includes startup with polling disabled, immediate removal of the previous snapshot, cancellation and rejection of a late result, and suppression of polling while disconnected across network changes. The protocol fixtures distinguish the initial managed routing notification from account changes, malformed or duplicate notifications, and other authentication modes. No live provider process or account was needed for these checks.
 
+### Provider connection handler verification
+
+On 2026-12-05, the Windows Release build and 140/140 automated cases passed. The new cases cover consent, account invalidation after a refresh deadline, closing a native stdio fixture on cancellation, provider-specific settings plans, ownership conflicts and channel rotation. The Windows shell fixture uses the generated plans with the real bridge through Git Bash, PowerShell and Command Prompt. No provider account was used and no provider settings or real quota values were read or written. Live qualification remains open.
+
 ### Phase 3 installation and Windows IPC follow-up
 
 On the same experimental Windows host, a metadata-only recheck found valid OpenAI and Google signatures for the Codex and Antigravity executables. Claude Code was absent from PATH and the native, WinGet, and npm installation locations checked. No provider process was started.

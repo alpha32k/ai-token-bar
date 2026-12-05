@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using AITokenBar.Core.Providers;
 using AITokenBar.Providers.Statusline;
 
@@ -168,11 +169,27 @@ internal static class StatuslineCallbackTests
 
         async Task Run(ProviderId provider, StatuslineShell shell, string executable, string prefix, string payload)
         {
-            var channel = Guid.NewGuid();
-            using var listener = LocalStatuslinePipe.Listen(channel);
+            var approval = new StatuslinePilotApproval(true, true, true, true, true);
+            PassiveStatuslineProvider passive;
+            string command;
+            if (provider == ProviderId.ClaudeCode)
+            {
+                var plan = ClaudeStatuslineConnection.Prepare(bridge, shell, approval)
+                    ?? throw new InvalidOperationException("Claude fixture setup failed.");
+                passive = plan.Listener;
+                using var settings = JsonDocument.Parse(plan.SessionSettings);
+                command = settings.RootElement.GetProperty("statusLine").GetProperty("command").GetString()!;
+            }
+            else
+            {
+                var plan = AntigravityStatuslineConnection.Prepare(bridge, null, approval)
+                    ?? throw new InvalidOperationException("Antigravity fixture setup failed.");
+                passive = plan.Listener;
+                using var setting = JsonDocument.Parse(plan.OwnedSetting);
+                command = setting.RootElement.GetProperty("command").GetString()!;
+            }
+            using var listener = LocalStatuslinePipe.Listen(passive.Channel);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            var command = StatuslineWindowsCommand.Create(provider, shell, bridge, channel);
-            Assert.True(command is not null);
             var receive = listener.ReceiveAsync(provider, Clock, deadline.Token);
             var info = new ProcessStartInfo(executable)
             {
@@ -190,7 +207,7 @@ internal static class StatuslineCallbackTests
                 info.ArgumentList.Add("--noprofile");
                 info.ArgumentList.Add("--norc");
                 info.ArgumentList.Add("-c");
-                info.ArgumentList.Add(command!);
+                info.ArgumentList.Add(command);
             }
             var runtime = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
             info.Environment["DOTNET_ROOT_X64"] = Path.GetFullPath(Path.Combine(runtime, "..", "..", ".."));

@@ -105,6 +105,8 @@ The offline Codex reader now distinguishes the documented startup readiness even
 
 The Windows runtime now connects authorized passive listeners to the existing Claude Code and Antigravity cards. Channel failure is isolated and explicit account clearing closes the affected channel. Automatic activation remains gated by the live provider checks and account isolation. [Independent pilot procedure](PROVIDERS.md#live-pilot-acceptance-procedure)
 
+Separate Codex App Server, Claude Code Statusline and Antigravity Statusline handlers are prepared for qualification. Production composition excludes them. Codex managed session reuse, provider-controlled Statusline behavior and account isolation, and comparison with the GUI remain open. [Handler details](PROVIDERS.md#actions-before-live-gui-acceptance)
+
 ### Independent Phase 4–6 development
 
 | Phase | Work that can proceed independently | Dependencies retained |

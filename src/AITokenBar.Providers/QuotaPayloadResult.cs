@@ -6,7 +6,8 @@ public enum QuotaPayloadStatus
 {
     Invalid,
     NoData,
-    Sample
+    Sample,
+    AccountChanged
 }
 
 public readonly struct QuotaPayloadResult

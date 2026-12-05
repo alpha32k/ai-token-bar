@@ -16,6 +16,7 @@ internal static class RuntimeTests
         (nameof(SchedulerShutdownCancelsManualRefresh), SchedulerShutdownCancelsManualRefresh),
         (nameof(PermanentFailureWaitsForAccountChange), PermanentFailureWaitsForAccountChange),
         (nameof(AccountReconnectRejectsLateQuotaAndWaitsForConsent), AccountReconnectRejectsLateQuotaAndWaitsForConsent),
+        (nameof(LateAccountChangeClearsQuotaAfterDeadline), LateAccountChangeClearsQuotaAfterDeadline),
         (nameof(OfflineResumeDoesNotCheckPassiveBeforeReconnect), OfflineResumeDoesNotCheckPassiveBeforeReconnect),
         (nameof(HoverAndScheduledIntervals), HoverAndScheduledIntervals),
         (nameof(RetryAfterAndGraduatedBackoff), RetryAfterAndGraduatedBackoff),
@@ -217,6 +218,45 @@ internal static class RuntimeTests
             await shutdown.CancelAsync();
             await scheduler.WaitAsync(timeout);
         }
+    }
+
+    private static async Task LateAccountChangeClearsQuotaAfterDeadline()
+    {
+        var clock = new ManualClock();
+        var pending = new TaskCompletionSource<ProviderRefreshResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(5);
+        TestProvider provider = null!;
+        provider = new TestProvider(ProviderId.Codex, () =>
+            provider.RefreshCalls == 1
+                ? Task.FromResult(ProviderRefreshResult.FromSnapshot(Sample(ProviderId.Codex, Epoch)))
+                : pending.Task)
+        {
+            SupportsConnectionManagement = true,
+            OnRefresh = _ =>
+            {
+                if (provider.RefreshCalls == 2)
+                    started.TrySetResult();
+            }
+        };
+        var coordinator = new ProviderRefreshCoordinator([provider], clock);
+        coordinator.SetAccountConnected(provider.Id, true);
+        await coordinator.RefreshAsync(RefreshTrigger.Manual).WaitAsync(timeout);
+        var query = coordinator.RefreshAsync(RefreshTrigger.Manual);
+        await started.Task.WaitAsync(timeout);
+        clock.Advance(15);
+        await query.WaitAsync(timeout);
+        var cleared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        coordinator.StateChanged += id =>
+        {
+            if (coordinator.GetState(id).Status == ProviderStatus.Unconnected)
+                cleared.TrySetResult();
+        };
+        pending.SetResult(ProviderRefreshResult.AccountChanged);
+        await cleared.Task.WaitAsync(timeout);
+        Assert.Equal<ProviderSnapshot?>(null, coordinator.GetState(provider.Id).LastGood);
+        await coordinator.RefreshAsync(RefreshTrigger.Manual).WaitAsync(timeout);
+        Assert.Equal(2, provider.RefreshCalls);
     }
 
     private static async Task SchedulerChecksAgainWhenDue()

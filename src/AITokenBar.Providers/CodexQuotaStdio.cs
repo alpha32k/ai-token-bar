@@ -67,6 +67,8 @@ public static class CodexQuotaStdio
                         return default;
                     if (method.ValueEquals("account/updated"))
                     {
+                        if (IsAccountChange(root))
+                            return new(QuotaPayloadStatus.AccountChanged);
                         if (expectedId != 1 || routingReady || !IsInitialManagedRoutingReady(root))
                             return default;
                         routingReady = true;
@@ -120,4 +122,9 @@ public static class CodexQuotaStdio
         && reason.ValueEquals("workspaceRoutingReady")
         && data.TryGetProperty("authMode", out var mode) && mode.ValueKind == JsonValueKind.String
         && mode.ValueEquals("chatgpt");
+
+    private static bool IsAccountChange(JsonElement notification) =>
+        notification.TryGetProperty("params", out var data) && data.ValueKind == JsonValueKind.Object
+        && data.TryGetProperty("authMode", out var mode) && mode.ValueKind is JsonValueKind.Null or JsonValueKind.String
+        && (!data.TryGetProperty("reason", out var reason) || reason.ValueKind == JsonValueKind.Null);
 }

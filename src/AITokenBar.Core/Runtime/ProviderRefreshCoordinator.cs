@@ -349,13 +349,20 @@ public sealed class ProviderRefreshCoordinator
         }
 
         var queryFinished = query.IsCompleted;
+        if (query.IsCompletedSuccessfully && query.Result.Result.Status == ProviderRefreshStatus.AccountChanged)
+            outcome = query.Result;
         lock (gate)
         {
-            if (work.Cancellation.IsCancellationRequested)
-                entry.State = entry.State.CompleteRefresh(work.Sequence);
-            else if (entry.State.Generation == work.Generation)
-                ApplyResult(entry, work.Sequence, timeout.IsCancellationRequested
-                    ? new(ProviderRefreshResult.TransientFailure) : outcome);
+            var accountChanged = outcome.Result.Status == ProviderRefreshStatus.AccountChanged;
+            // Invalidation survives a timed-out or canceled refresh within the same generation.
+            if (!accountChanged || !TryInvalidateAccount(entry, work))
+            {
+                if (work.Cancellation.IsCancellationRequested)
+                    entry.State = entry.State.CompleteRefresh(work.Sequence);
+                else if (entry.State.Generation == work.Generation)
+                    ApplyResult(entry, work.Sequence, timeout.IsCancellationRequested || accountChanged
+                        ? new(ProviderRefreshResult.TransientFailure) : outcome);
+            }
             if (queryFinished)
                 Release(entry, work);
         }
@@ -368,7 +375,15 @@ public sealed class ProviderRefreshCoordinator
         // A timed-out worker still owns this provider until it actually stops.
         try
         {
-            await query.ConfigureAwait(false);
+            var lateOutcome = await query.ConfigureAwait(false);
+            if (lateOutcome.Result.Status == ProviderRefreshStatus.AccountChanged)
+            {
+                bool invalidated;
+                lock (gate)
+                    invalidated = TryInvalidateAccount(entry, work);
+                if (invalidated)
+                    Publish(entry.Provider.Id);
+            }
         }
         catch (Exception)
         {
@@ -379,6 +394,17 @@ public sealed class ProviderRefreshCoordinator
             lock (gate)
                 Release(entry, work);
         }
+    }
+
+    private bool TryInvalidateAccount(ProviderEntry entry, ActiveRefresh work)
+    {
+        if (!entry.RequiresAccountConsent || entry.State.Generation != work.Generation)
+            return false;
+
+        entry.AccountConnected = false;
+        ResetAccount(entry);
+        entry.State = entry.State.SetAvailability(ProviderAvailability.Unconnected);
+        return true;
     }
 
     private async Task<RefreshOutcome> QueryAsync(ProviderEntry entry, ActiveRefresh work, CancellationToken cancellationToken)
